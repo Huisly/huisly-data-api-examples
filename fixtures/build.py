@@ -2,9 +2,9 @@
 
 Every fixture is a response or webhook body the API documents, or a documented
 example with fields changed to cover a case the examples lack (no energy label,
-listings in several districts, a second page). Both test suites validate each
-fixture against its schema in the spec, so an edit that breaks the contract
-fails the tests.
+listings in several districts, a second page, places that share a name). Both
+test suites validate each fixture against its schema in the spec, so an edit
+that breaks the contract fails the tests.
 
 Run from the repository root: python3 fixtures/build.py
 """
@@ -114,6 +114,37 @@ def main() -> None:
     ]
     last["pagination"] = {"nextCursor": None, "limit": 3}
     write("listings-page-2", "SearchListingsResponse", last)
+
+    insights = example("PlaceInsights")
+    write("place-insights", "PlaceInsights", insights)
+    bare_place = copy.deepcopy(insights)
+    bare_place["liveability"] = None
+    bare_place["crime"] = None
+    write("place-insights-without-liveability-or-crime", "PlaceInsights", bare_place)
+
+    # Two neighbourhoods with one name, in different municipalities.
+    same_name = example("SearchPlacesResponse")
+    same_name["data"] = [
+        {
+            "type": "neighborhood",
+            "slug": f"centrum-{suffix}",
+            "displayName": "Centrum",
+            "parent": {
+                "type": "municipality",
+                "slug": f"{town.lower()}-{suffix}",
+                "displayName": town,
+            },
+        }
+        for town, suffix in (("Amersfoort", "q7k2m9x4pd3a"), ("Zwolle", "r8n3p2w5te6b"))
+    ]
+    write("places-search-same-name", "SearchPlacesResponse", same_name)
+
+    write("sale-valuation", "SaleValuation", example("SaleValuation"))
+    write(
+        "error-valuation-unavailable",
+        "LookupSaleValuationBadRequestError",
+        example("LookupSaleValuationBadRequestError", 1),
+    )
 
     write("webhook-listing-created", "ListingCreatedEvent", example("ListingCreatedEvent"))
     write("webhook-ping", "WebhookPingEvent", example("WebhookPingEvent"))

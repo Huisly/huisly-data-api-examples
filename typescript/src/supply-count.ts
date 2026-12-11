@@ -151,9 +151,12 @@ export function toCsv(rows: readonly SupplyRow[], countedOn: string): string {
 	return `${[COLUMNS.join(","), ...lines].join("\r\n")}\r\n`;
 }
 
-/** RFC 4180 quoting, and a leading quote mark against formula injection in spreadsheets. */
-function csvField(value: string): string {
-	const first = value.slice(0, 1).normalize("NFKC");
+/**
+ * RFC 4180 quoting, and a leading quote mark against formula injection in spreadsheets. Looks past
+ * leading spaces, which some spreadsheets trim before they parse a cell.
+ */
+export function csvField(value: string): string {
+	const first = value.replace(/^ +/, "").slice(0, 1).normalize("NFKC");
 	const safe = /^[=+\-@\t\r\n]/.test(first) ? `'${value}` : value;
 	return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }

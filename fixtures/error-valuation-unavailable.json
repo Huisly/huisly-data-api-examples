@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "valuation_unavailable",
+    "message": "No sale estimate is available"
+  }
+}

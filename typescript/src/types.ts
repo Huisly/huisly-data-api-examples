@@ -14,6 +14,22 @@ export type PlaceType =
 
 export type ListingType = "for-sale" | "for-rent";
 
+export const PROPERTY_TYPES = [
+	"apartment",
+	"house",
+	"room",
+	"studio",
+	"land",
+	"storage",
+	"parking",
+	"boat",
+	"commercial",
+] as const;
+export type PropertyType = (typeof PROPERTY_TYPES)[number];
+
+/** The kinds of place with figures: municipality, district (wijk) or neighbourhood (buurt). */
+export type FigurePlaceType = "municipality" | "district" | "neighborhood";
+
 export interface PlaceReference {
 	slug: string;
 	displayName: string;
@@ -34,11 +50,30 @@ export interface Location {
 	neighborhood: PlaceReference | null;
 }
 
+export interface ListingLocation extends Location {
+	locality: PlaceReference | null;
+	postalCode: PlaceReference | null;
+	publicSpace: PlaceReference | null;
+}
+
 export interface Listing {
 	id: string;
 	listingType: ListingType;
+	propertyType: string;
+	/** Euro cents as a string; the monthly rent for a rental. */
+	priceCents: string | null;
+	livingAreaM2: number | null;
+	bedrooms: number | null;
+	rooms: number | null;
+	energyLabel: string | null;
+	state: string;
+	listedAt: string;
+	houseNumber: string | null;
+	houseLetter: string | null;
+	houseNumberAddition: string | null;
 	propertySlug: string | null;
-	location: Location;
+	location: ListingLocation;
+	sources: { url: string }[];
 }
 
 export interface SearchListingsResponse {
@@ -86,4 +121,76 @@ export interface AmbiguousAddressCandidate {
 	houseLetter: string | null;
 	houseNumberAddition: string | null;
 	propertySlug: string;
+}
+
+export interface Period {
+	/** date, month, quarter or year */
+	type: string;
+	start: string;
+	end: string;
+}
+
+export interface PlaceMetric {
+	key: string;
+	unit: string;
+	latest: { period: Period; value: number };
+	/** The same figure for the district, municipality and country (`place`). */
+	comparisons: { place: string; value: number }[];
+}
+
+export interface PlaceAttribution {
+	publisher: string;
+	license: string;
+	licenseUrl: string;
+}
+
+export interface PlaceInsights {
+	type: FigurePlaceType;
+	slug: string;
+	displayName: string;
+	cbsCode: string;
+	municipality: PlaceReference | null;
+	district: PlaceReference | null;
+	metrics: PlaceMetric[];
+	liveability: { measurementYear: number; score: number } | null;
+	crime: {
+		years: {
+			year: number;
+			status: string;
+			categories: { code: string; name: string; count: number }[];
+		}[];
+		attribution: PlaceAttribution;
+	} | null;
+	attribution: PlaceAttribution[];
+}
+
+export interface ValuationScenario {
+	/** registered_area (BAG), advertised_area or completed_unit */
+	basis: string;
+	areaM2: number;
+	lowCents: string;
+	highCents: string;
+	pointCents: string;
+	likelyLowCents: string | null;
+	likelyHighCents: string | null;
+}
+
+export interface SaleValuation {
+	status: string;
+	asOf: string;
+	method: string;
+	askingPriceCents: string | null;
+	badge: string | null;
+	groundLease: string;
+	scenarios: ValuationScenario[];
+	evidence: {
+		through: string;
+		testedSales: number;
+		coverage: number;
+		targetCoverage: number;
+		likelyCoverage: number | null;
+	};
+	property: Property | null;
+	comparables: { radiusM: number; total: number };
+	sources: { label: string; license: string; url: string }[];
 }

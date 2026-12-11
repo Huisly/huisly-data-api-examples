@@ -6,6 +6,7 @@ __pycache__/
 .env.*
 !.env.example
 *.csv
+listings.json
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/

@@ -1,11 +1,25 @@
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import addFormats from "ajv-formats";
 
 const FIXTURES = new URL("../../fixtures/", import.meta.url);
 
 export function fixture<T = unknown>(name: string): T {
 	return JSON.parse(readFileSync(new URL(`${name}.json`, FIXTURES), "utf8")) as T;
+}
+
+const spec = JSON.parse(readFileSync(new URL("../../spec/huisly-data-api.json", import.meta.url), "utf8"));
+export const ajv = new Ajv2020({ strict: false, allErrors: true });
+addFormats.default(ajv);
+ajv.addSchema(spec, "spec");
+
+/** A validator for one schema of the OpenAPI spec, such as `Property`. */
+export function specSchema(schema: string) {
+	const validate = ajv.getSchema(`spec#/components/schemas/${schema}`);
+	if (validate === undefined) throw new Error(`the spec has no schema ${schema}`);
+	return validate;
 }
 
 export interface Reply {

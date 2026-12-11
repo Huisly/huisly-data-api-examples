@@ -5,10 +5,13 @@
 	"description": "Runnable TypeScript examples for the Huisly Data API",
 	"license": "MIT",
 	"engines": {
-		"node": ">=24"
+		"node": ">=24.2"
 	},
 	"scripts": {
 		"address-check": "node src/address-check.ts",
+		"listing-search": "node src/listing-search.ts",
+		"place-figures": "node src/place-figures.ts",
+		"sale-estimate": "node src/sale-estimate.ts",
 		"supply-count": "node src/supply-count.ts",
 		"webhook-receiver": "node --disable-warning=ExperimentalWarning src/webhook-receiver.ts",
 		"smoke": "node test/live-smoke.ts",

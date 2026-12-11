@@ -137,10 +137,10 @@ def to_csv(rows: Sequence[SupplyRow], counted_on: str) -> str:
             [
                 counted_on,
                 row.listing_type,
-                _defuse(row.municipality["slug"]),
-                _defuse(row.municipality["displayName"]),
-                _defuse(row.district["slug"]),
-                _defuse(row.district["displayName"]),
+                defuse_formula(row.municipality["slug"]),
+                defuse_formula(row.municipality["displayName"]),
+                defuse_formula(row.district["slug"]),
+                defuse_formula(row.district["displayName"]),
                 row.listings,
                 row.properties,
             ]
@@ -148,9 +148,12 @@ def to_csv(rows: Sequence[SupplyRow], counted_on: str) -> str:
     return out.getvalue()
 
 
-def _defuse(value: str) -> str:
-    """A leading quote mark keeps a spreadsheet from reading a cell as a formula."""
-    first = unicodedata.normalize("NFKC", value[:1])
+def defuse_formula(value: str) -> str:
+    """A leading quote mark keeps a spreadsheet from reading a cell as a formula.
+
+    Looks past leading spaces, which some spreadsheets trim before they parse a cell.
+    """
+    first = unicodedata.normalize("NFKC", value.lstrip(" ")[:1])
     if first.startswith(("=", "+", "-", "@", "\t", "\r", "\n")):
         return f"'{value}"
     return value
@@ -176,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.out is None:
         sys.stdout.write(text)
     else:
-        args.out.write_text(text, newline="")
+        args.out.write_text(text, encoding="utf-8", newline="")
     total = sum(row.listings for row in rows)
     print(
         f"{total} {args.type} listings in {len(rows)} districts; {credits_used} credits used",

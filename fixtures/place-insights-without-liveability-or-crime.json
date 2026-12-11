@@ -1,0 +1,215 @@
+{
+  "type": "neighborhood",
+  "slug": "langestraat-e-o-jtvr6xz675kh",
+  "displayName": "Langestraat e.o.",
+  "cbsCode": "BU0363AC01",
+  "alternativeNames": [],
+  "archived": false,
+  "municipality": {
+    "slug": "amsterdam-gsxxzjaz98rj",
+    "displayName": "Amsterdam"
+  },
+  "district": {
+    "slug": "grachtengordel-west-mavt2wcj84gj",
+    "displayName": "Grachtengordel-West"
+  },
+  "districts": [],
+  "neighborhoods": [],
+  "metrics": [
+    {
+      "key": "population.total",
+      "unit": "count",
+      "latest": {
+        "period": {
+          "type": "date",
+          "start": "2026-01-01",
+          "end": "2026-01-01"
+        },
+        "value": 1180
+      },
+      "history": [
+        {
+          "period": {
+            "type": "date",
+            "start": "2026-01-01",
+            "end": "2026-01-01"
+          },
+          "value": 1180
+        },
+        {
+          "period": {
+            "type": "date",
+            "start": "2025-01-01",
+            "end": "2025-01-01"
+          },
+          "value": 1165
+        },
+        {
+          "period": {
+            "type": "date",
+            "start": "2024-01-01",
+            "end": "2024-01-01"
+          },
+          "value": 1140
+        }
+      ],
+      "comparisons": [
+        {
+          "place": "district",
+          "value": 9870
+        },
+        {
+          "place": "municipality",
+          "value": 934900
+        },
+        {
+          "place": "country",
+          "value": 17942942
+        }
+      ],
+      "ranks": []
+    },
+    {
+      "key": "housing.woz_value.average",
+      "unit": "euro",
+      "latest": {
+        "period": {
+          "type": "year",
+          "start": "2025-01-01",
+          "end": "2025-12-31"
+        },
+        "value": 648000
+      },
+      "history": [
+        {
+          "period": {
+            "type": "year",
+            "start": "2025-01-01",
+            "end": "2025-12-31"
+          },
+          "value": 648000
+        },
+        {
+          "period": {
+            "type": "year",
+            "start": "2024-01-01",
+            "end": "2024-12-31"
+          },
+          "value": 612000
+        },
+        {
+          "period": {
+            "type": "year",
+            "start": "2023-01-01",
+            "end": "2023-12-31"
+          },
+          "value": 585000
+        }
+      ],
+      "comparisons": [
+        {
+          "place": "municipality",
+          "value": 470000
+        },
+        {
+          "place": "country",
+          "value": 411000
+        }
+      ],
+      "ranks": [
+        {
+          "peerGroup": "neighborhoods_in_municipality",
+          "period": {
+            "type": "year",
+            "start": "2025-01-01",
+            "end": "2025-12-31"
+          },
+          "position": 12,
+          "of": 93,
+          "percentile": 88,
+          "tied": 0,
+          "direction": "higher_is_more",
+          "calculatedAt": "2026-11-22T06:30:00.000Z",
+          "basis": "published_value"
+        },
+        {
+          "peerGroup": "neighborhoods_in_country",
+          "period": {
+            "type": "year",
+            "start": "2025-01-01",
+            "end": "2025-12-31"
+          },
+          "position": null,
+          "of": 12891,
+          "percentile": 91,
+          "tied": 0,
+          "direction": "higher_is_more",
+          "calculatedAt": "2026-11-22T06:30:00.000Z",
+          "basis": "published_value"
+        }
+      ]
+    },
+    {
+      "key": "housing.ownership.owner_occupied_share",
+      "unit": "percentage",
+      "latest": {
+        "period": {
+          "type": "date",
+          "start": "2026-01-01",
+          "end": "2026-01-01"
+        },
+        "value": 38
+      },
+      "history": [],
+      "comparisons": [
+        {
+          "place": "country",
+          "value": 57
+        }
+      ],
+      "ranks": []
+    },
+    {
+      "key": "energy_label.homes.labelled_share",
+      "unit": "percentage",
+      "latest": {
+        "period": {
+          "type": "date",
+          "start": "2026-11-12",
+          "end": "2026-11-12"
+        },
+        "value": 82.4
+      },
+      "history": [],
+      "comparisons": [
+        {
+          "place": "municipality",
+          "value": 79.1
+        }
+      ],
+      "ranks": []
+    }
+  ],
+  "liveability": null,
+  "crime": null,
+  "attribution": [
+    {
+      "provider": "cbs-statistics",
+      "publisher": "Centraal Bureau voor de Statistiek (CBS)",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "provider": "ep-online",
+      "publisher": "Rijksdienst voor Ondernemend Nederland (RVO), EP-Online",
+      "license": "EP-Online terms of use",
+      "licenseUrl": "https://apikey.ep-online.nl/Home/TermsOfUse"
+    },
+    {
+      "provider": "leefbaarometer",
+      "publisher": "Ministerie van Binnenlandse Zaken en Koninkrijksrelaties",
+      "license": "CC0 1.0",
+      "licenseUrl": "http://creativecommons.nl/publiek-domein/"
+    }
+  ]
+}

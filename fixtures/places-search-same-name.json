@@ -1,0 +1,24 @@
+{
+  "data": [
+    {
+      "type": "neighborhood",
+      "slug": "centrum-q7k2m9x4pd3a",
+      "displayName": "Centrum",
+      "parent": {
+        "type": "municipality",
+        "slug": "amersfoort-q7k2m9x4pd3a",
+        "displayName": "Amersfoort"
+      }
+    },
+    {
+      "type": "neighborhood",
+      "slug": "centrum-r8n3p2w5te6b",
+      "displayName": "Centrum",
+      "parent": {
+        "type": "municipality",
+        "slug": "zwolle-r8n3p2w5te6b",
+        "displayName": "Zwolle"
+      }
+    }
+  ]
+}

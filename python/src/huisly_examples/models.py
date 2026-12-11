@@ -9,6 +9,10 @@ from __future__ import annotations
 from typing import Literal, TypedDict
 
 ListingType = Literal["for-sale", "for-rent"]
+PropertyType = Literal[
+    "apartment", "house", "room", "studio", "land", "storage", "parking", "boat", "commercial"
+]
+PlaceInsightsPlaceType = Literal["municipality", "district", "neighborhood"]
 
 
 class PlaceReference(TypedDict):
@@ -26,14 +30,31 @@ class Location(TypedDict):
     locality: PlaceReference | None
     district: PlaceReference | None
     neighborhood: PlaceReference | None
+    postalCode: PlaceReference | None
     publicSpace: PlaceReference | None
+
+
+class ListingSource(TypedDict):
+    url: str
 
 
 class Listing(TypedDict):
     id: str
     listingType: str
+    propertyType: str
+    priceCents: str | None  # euro cents as a string; the monthly rent for a rental
+    livingAreaM2: int | None
+    bedrooms: int | None
+    rooms: int | None
+    energyLabel: str | None
+    state: str
+    listedAt: str
+    houseNumber: str | None
+    houseLetter: str | None
+    houseNumberAddition: str | None
     propertySlug: str | None
     location: Location
+    sources: list[ListingSource]
 
 
 class Pagination(TypedDict):
@@ -82,3 +103,110 @@ class AmbiguousAddressCandidate(TypedDict):
     houseLetter: str | None
     houseNumberAddition: str | None
     propertySlug: str
+
+
+class Period(TypedDict):
+    type: str  # date, month, quarter or year
+    start: str
+    end: str
+
+
+class MetricValue(TypedDict):
+    period: Period
+    value: float
+
+
+class MetricComparison(TypedDict):
+    place: str  # district, municipality or country
+    value: float
+
+
+class PlaceMetric(TypedDict):
+    key: str
+    unit: str
+    latest: MetricValue
+    comparisons: list[MetricComparison]
+
+
+class Liveability(TypedDict):
+    measurementYear: int
+    score: float
+
+
+class CrimeCategory(TypedDict):
+    code: str
+    name: str
+    count: int
+
+
+class CrimeYear(TypedDict):
+    year: int
+    status: str
+    categories: list[CrimeCategory]
+
+
+class PlaceAttribution(TypedDict):
+    publisher: str
+    license: str
+    licenseUrl: str
+
+
+class Crime(TypedDict):
+    years: list[CrimeYear]
+    attribution: PlaceAttribution
+
+
+class PlaceInsights(TypedDict):
+    type: PlaceInsightsPlaceType
+    slug: str
+    displayName: str
+    cbsCode: str
+    municipality: PlaceReference | None
+    district: PlaceReference | None
+    metrics: list[PlaceMetric]
+    liveability: Liveability | None
+    crime: Crime | None
+    attribution: list[PlaceAttribution]
+
+
+class ValuationScenario(TypedDict):
+    basis: str  # registered_area, advertised_area or completed_unit
+    areaM2: float
+    lowCents: str
+    highCents: str
+    pointCents: str
+    likelyLowCents: str | None
+    likelyHighCents: str | None
+
+
+class ValuationEvidence(TypedDict):
+    through: str
+    testedSales: int
+    coverage: float
+    targetCoverage: float
+    likelyCoverage: float | None
+
+
+class ValuationComparables(TypedDict):
+    radiusM: int
+    total: int
+
+
+class ValuationSource(TypedDict):
+    label: str
+    license: str
+    url: str
+
+
+class SaleValuation(TypedDict):
+    status: str
+    asOf: str
+    method: str
+    askingPriceCents: str | None
+    badge: str | None
+    groundLease: str
+    scenarios: list[ValuationScenario]
+    evidence: ValuationEvidence
+    property: Property | None
+    comparables: ValuationComparables
+    sources: list[ValuationSource]
