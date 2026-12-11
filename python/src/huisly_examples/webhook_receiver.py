@@ -1,17 +1,17 @@
 """A webhook endpoint for listing events, on the standard library alone.
 
-    HUISLY_WEBHOOK_SECRET=whsec_... uv run webhook-receiver   # listens on PORT, default 8080
+    HUISLY_WEBHOOK_SECRET=whsec_... uv run webhook-receiver
 
-Huisly needs a public HTTPS URL on port 443 or 8443: run this behind your TLS proxy, or a tunnel
-while you develop. Send a test event (`webhook.ping`) from the console to try it.
+It listens on PORT (default 8080) and keeps its inbox in HUISLY_WEBHOOK_DB (default
+webhooks.sqlite). Huisly needs a public HTTPS URL on port 443 or 8443: run this behind your TLS
+proxy, or a tunnel while you develop, and send a test event (`webhook.ping`) from the console.
 
 What it does, as the delivery rules ask:
 - verifies the signature on the raw body before trusting anything;
-- answers 204 at once and handles the event on a worker thread (Huisly waits 15 seconds at most);
-- drops a repeat of an event it has seen (delivery is at least once) and an event older than one
-  it already handled for the same listing (delivery is not in order).
-Both memories are in-process here. Keep them in your database in production, so a restart or a
-second instance does not handle an event twice.
+- stores the event in a durable inbox, and only then answers 204; if storing fails it answers
+  500, so Huisly delivers the event again;
+- processes the inbox on a worker thread (Huisly waits 15 seconds at most), and retries what
+  failed every few seconds. See webhook_inbox.py for repeats and ordering.
 """
 
 from __future__ import annotations
@@ -19,12 +19,9 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
-import queue
+import socketserver
 import sys
 import threading
-from collections import OrderedDict
-from collections.abc import Callable
-from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from huisly_examples.webhook import (
@@ -33,69 +30,53 @@ from huisly_examples.webhook import (
     secret_key,
     verify_webhook,
 )
+from huisly_examples.webhook_inbox import EventHandler, WebhookInbox
 
 MAX_BODY_BYTES = 1024 * 1024
+RETRY_INTERVAL_SECONDS = 5
 log = logging.getLogger("huisly.webhooks")
-
-EventHandler = Callable[[WebhookEvent], None]
-
-
-class EventLedger:
-    """Remembers handled event ids and the newest event time per listing. Thread-safe."""
-
-    def __init__(self, max_ids: int = 10_000) -> None:
-        self._seen: OrderedDict[str, None] = OrderedDict()
-        self._newest_by_listing: dict[str, datetime] = {}
-        self._max_ids = max_ids
-        self._lock = threading.Lock()
-
-    def accept(self, event: WebhookEvent) -> bool:
-        """True the first time an event comes, unless a newer event of its listing came first."""
-        with self._lock:
-            if event["id"] in self._seen:
-                return False
-            self._seen[event["id"]] = None
-            if len(self._seen) > self._max_ids:
-                self._seen.popitem(last=False)
-            listing = event["data"].get("listing")
-            if not isinstance(listing, dict) or not isinstance(listing.get("id"), str):
-                return True
-            at = datetime.fromisoformat(event["timestamp"])
-            newest = self._newest_by_listing.get(listing["id"])
-            if newest is not None and newest > at:
-                return False
-            self._newest_by_listing[listing["id"]] = at
-            return True
 
 
 class WebhookServer(ThreadingHTTPServer):
-    """Verifies, acknowledges and queues events; `on_event` runs on one worker thread."""
+    """Verifies and stores events; a worker thread processes the inbox."""
 
     def __init__(
         self,
         address: tuple[str, int],
         secret: str,
+        inbox: WebhookInbox,
         on_event: EventHandler,
-        ledger: EventLedger | None = None,
+        *,
+        worker: bool = True,
     ) -> None:
         secret_key(secret)
         super().__init__(address, _Handler)
         self.secret = secret
-        self.ledger = ledger or EventLedger()
-        self.events: queue.Queue[WebhookEvent] = queue.Queue()
+        self.inbox = inbox
+        self.wake = threading.Event()
         self._on_event = on_event
-        threading.Thread(target=self._work, name="webhook-worker", daemon=True).start()
+        if worker:
+            threading.Thread(target=self._work, name="webhook-worker", daemon=True).start()
+
+    def server_bind(self) -> None:
+        # HTTPServer.server_bind also does a reverse DNS lookup of the host name, which can take
+        # seconds; the receiver never uses that name.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "localhost", self.server_address[1]
+
+    def process_pending(self) -> int:
+        return self.inbox.drain(self._on_event)
 
     def _work(self) -> None:
+        # Also picks up what a crash left pending; retries failures every few seconds.
         while True:
-            event = self.events.get()
             try:
-                self._on_event(event)
+                self.process_pending()
+                self.inbox.prune()
             except Exception:
-                # Already acknowledged: record the failure and recover from your own log.
-                log.exception("Handling %s %s failed", event["type"], event["id"])
-            finally:
-                self.events.task_done()
+                log.exception("Processing the inbox failed; the events stay stored")
+            self.wake.wait(RETRY_INTERVAL_SECONDS)
+            self.wake.clear()
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -129,10 +110,15 @@ class _Handler(BaseHTTPRequestHandler):
         except WebhookVerificationError:
             self._reply(400)
             return
-        # Acknowledge first: anything but a 2xx within 15 seconds is retried.
+        try:
+            self.server.inbox.add(event)
+        except Exception:
+            log.exception("Could not store %s", event["id"])
+            self._reply(500)
+            return
+        # Stored durably (or already stored): now acknowledge, then process on the worker.
         self._reply(204)
-        if self.server.ledger.accept(event):
-            self.server.events.put(event)
+        self.server.wake.set()
 
     def _method_not_allowed(self) -> None:
         self._reply(405, {"Allow": "POST"})
@@ -150,15 +136,16 @@ class _Handler(BaseHTTPRequestHandler):
         log.debug(format, *args)
 
 
-def log_event(event: WebhookEvent) -> None:
+def log_event(event: WebhookEvent, newest: bool) -> None:
     listing = event["data"].get("listing") or {}
     if event["type"].startswith("listing."):
         log.info(
-            "%s %s %s state=%s",
+            "%s %s %s state=%s%s",
             event["timestamp"],
             event["type"],
             listing.get("id"),
             listing.get("state"),
+            "" if newest else " (older than stored state, skipped)",
         )
     elif event["type"] == "webhook.ping":
         log.info("%s ping received; the endpoint works", event["timestamp"])
@@ -176,7 +163,8 @@ def main() -> int:
         )
         return 1
     port = int(os.environ.get("PORT", "8080"))
-    server = WebhookServer(("", port), secret, log_event)
+    inbox = WebhookInbox(os.environ.get("HUISLY_WEBHOOK_DB", "webhooks.sqlite"))
+    server = WebhookServer(("", port), secret, inbox, log_event)
     log.info("Listening for Huisly webhooks on http://localhost:%d/", port)
     with contextlib.suppress(KeyboardInterrupt):
         server.serve_forever()

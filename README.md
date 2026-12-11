@@ -29,7 +29,7 @@ Python, with [uv](https://docs.astral.sh/uv/):
 | --- | --- | --- | --- | --- |
 | Address check | Postal code and house number in; BAG ids, newest WOZ value and registered energy label out. For intake and onboarding forms. | 2 credits; unknown or ambiguous address free | [`address-check.ts`](typescript/src/address-check.ts) | [`address_check.py`](python/src/huisly_examples/address_check.py) |
 | Supply count | Open listings per wijk (CBS district) of one or more municipalities, as CSV. Run it weekly to follow advertised supply. | 1 credit per page of up to 50 listings | [`supply-count.ts`](typescript/src/supply-count.ts) | [`supply_count.py`](python/src/huisly_examples/supply_count.py) |
-| Webhook receiver | Verifies the signature of listing events, acknowledges at once, drops repeats and out-of-order events. | 1 credit per started block of 10 listing events per organization, paid plans | [`webhook-receiver.ts`](typescript/src/webhook-receiver.ts) | [`webhook_receiver.py`](python/src/huisly_examples/webhook_receiver.py) |
+| Webhook receiver | Verifies the signature of listing events, stores each in a durable SQLite inbox before acknowledging, and keeps the newest state per listing. | 1 credit per started block of 10 listing events per organization, paid plans | [`webhook-receiver.ts`](typescript/src/webhook-receiver.ts) | [`webhook_receiver.py`](python/src/huisly_examples/webhook_receiver.py) |
 
 Run the TypeScript commands below from `typescript/` and the `uv` commands from `python/`.
 
@@ -105,8 +105,23 @@ node src/webhook-receiver.ts             # or: uv run webhook-receiver; listens 
 Huisly delivers to a public HTTPS URL on port 443 or 8443, so put the receiver behind your TLS
 proxy, or a tunnel while you develop, and send a test event (`webhook.ping`) from the console.
 Signatures follow [Standard Webhooks](https://www.standardwebhooks.com), and the tests check
-against its published test vector. The example logs events and tracks duplicates in memory. An
-acknowledged event can be lost if the process exits before logging it.
+against its published test vector.
+
+How it handles delivery, which is at least once and not in order
+([`webhook-inbox.ts`](typescript/src/webhook-inbox.ts),
+[`webhook_inbox.py`](python/src/huisly_examples/webhook_inbox.py)):
+
+- It inserts the verified event into a SQLite inbox (`$HUISLY_WEBHOOK_DB`, default
+  `webhooks.sqlite`) keyed on `webhook-id`, and answers 204 only after that commit. If the insert
+  fails it answers 500 and Huisly delivers again. A repeat is a no-op, also after a restart.
+- A worker processes the inbox in arrival order. Per event, one transaction runs your handler,
+  updates the `listings` table only if the event is newer than the stored state, and marks the
+  event done. A handler that throws rolls all of that back; the event is retried, up to 5 times.
+- Processed ids are kept 4 days, longer than Huisly's retries of about 3 days, then pruned.
+
+For production, keep the same steps on the database you already run: with several replicas, the
+unique id and the conditional update must live in one shared database (or a queue with
+de-duplication), and slow work belongs on a real job queue fed from the handler.
 
 ## Tests
 

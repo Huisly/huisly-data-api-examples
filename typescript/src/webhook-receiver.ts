@@ -1,57 +1,25 @@
 /**
- * A webhook endpoint for listing events, on node:http alone.
+ * A webhook endpoint for listing events, on node:http and node:sqlite alone.
  *
- *   HUISLY_WEBHOOK_SECRET=whsec_... node src/webhook-receiver.ts   # listens on PORT, default 8080
+ *   HUISLY_WEBHOOK_SECRET=whsec_... node src/webhook-receiver.ts
  *
- * Huisly needs a public HTTPS URL on port 443 or 8443: run this behind your TLS proxy, or a tunnel
- * while you develop. Send a test event (`webhook.ping`) from the console to try it.
+ * It listens on PORT (default 8080) and keeps its inbox in HUISLY_WEBHOOK_DB (default
+ * webhooks.sqlite). Huisly needs a public HTTPS URL on port 443 or 8443: run this behind your TLS
+ * proxy, or a tunnel while you develop, and send a test event (`webhook.ping`) from the console.
  *
  * What it does, as the delivery rules ask:
  * - verifies the signature on the raw body before trusting anything;
- * - answers 204 at once and handles the event afterwards (Huisly waits 15 seconds at most);
- * - drops a repeat of an event it has seen (delivery is at least once) and an event older than one
- *   it already handled for the same listing (delivery is not in order).
- * Both memories are in-process here. Keep them in your database in production, so a restart or a
- * second instance does not handle an event twice.
+ * - stores the event in a durable inbox, and only then answers 204; if storing fails it answers
+ *   500, so Huisly delivers the event again;
+ * - processes the inbox right after, outside the request (Huisly waits 15 seconds at most), and
+ *   retries what failed every few seconds. See webhook-inbox.ts for repeats and ordering.
  */
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { secretKey, verifyWebhook, type WebhookEvent, WebhookVerificationError } from "./webhook.ts";
+import { type EventHandler, WebhookInbox } from "./webhook-inbox.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
-
-export type EventHandler = (event: WebhookEvent) => void | Promise<void>;
-
-/** Remembers handled event ids and the newest event time per listing. */
-export class EventLedger {
-	readonly #seen = new Set<string>();
-	readonly #newestByListing = new Map<string, string>();
-	readonly #maxIds: number;
-
-	constructor(maxIds = 10_000) {
-		this.#maxIds = maxIds;
-	}
-
-	/** True the first time an event comes, unless a newer event of its listing came first. */
-	accept(event: WebhookEvent): boolean {
-		if (this.#seen.has(event.id)) return false;
-		this.#seen.add(event.id);
-		if (this.#seen.size > this.#maxIds) {
-			const oldest = this.#seen.values().next().value;
-			if (oldest !== undefined) this.#seen.delete(oldest);
-		}
-		const listingId = listingIdOf(event);
-		if (listingId === undefined) return true;
-		const newest = this.#newestByListing.get(listingId);
-		if (newest !== undefined && Date.parse(newest) > Date.parse(event.timestamp)) return false;
-		this.#newestByListing.set(listingId, event.timestamp);
-		return true;
-	}
-}
-
-function listingIdOf(event: WebhookEvent): string | undefined {
-	const listing = event.data["listing"] as { id?: unknown } | undefined;
-	return typeof listing?.id === "string" ? listing.id : undefined;
-}
+const RETRY_INTERVAL_MS = 5_000;
 
 async function readBody(request: IncomingMessage): Promise<Buffer> {
 	const chunks: Buffer[] = [];
@@ -64,13 +32,30 @@ async function readBody(request: IncomingMessage): Promise<Buffer> {
 	return Buffer.concat(chunks);
 }
 
-export function createWebhookServer(
-	secret: string,
-	onEvent: EventHandler,
-	ledger = new EventLedger(),
-): Server {
+export function createWebhookServer(secret: string, inbox: WebhookInbox, onEvent: EventHandler): Server {
 	secretKey(secret);
-	return createServer(async (request, response) => {
+	let scheduled = false;
+	const drain = () => {
+		scheduled = false;
+		try {
+			inbox.drain(onEvent);
+		} catch (error) {
+			// The inbox is unreadable (disk, permissions): the events stay stored; try again later.
+			console.error("Processing the inbox failed:", error);
+		}
+	};
+	// Retries failed events and prunes old ids; also picks up what a crash left pending.
+	const timer = setInterval(() => {
+		drain();
+		try {
+			inbox.prune();
+		} catch (error) {
+			console.error("Pruning the inbox failed:", error);
+		}
+	}, RETRY_INTERVAL_MS).unref();
+	setImmediate(drain);
+
+	const server = createServer(async (request, response) => {
 		if (request.method !== "POST") {
 			response.writeHead(405, { Allow: "POST" }).end();
 			return;
@@ -89,19 +74,25 @@ export function createWebhookServer(
 			response.writeHead(400).end();
 			return;
 		}
-		// Acknowledge first: anything but a 2xx within 15 seconds is retried.
-		response.writeHead(204).end();
-		if (!ledger.accept(event)) return;
 		try {
-			await onEvent(event);
+			inbox.add(event);
 		} catch (error) {
-			// The delivery is already acknowledged; record the failure and recover from your own log.
-			console.error(`Handling ${event.type} ${event.id} failed:`, error);
+			console.error(`Could not store ${event.id}:`, error);
+			response.writeHead(500).end();
+			return;
+		}
+		// Stored durably (or already stored): now acknowledge, then process outside the request.
+		response.writeHead(204).end();
+		if (!scheduled) {
+			scheduled = true;
+			setImmediate(drain);
 		}
 	});
+	server.on("close", () => clearInterval(timer));
+	return server;
 }
 
-function logEvent(event: WebhookEvent): void {
+function logEvent(event: WebhookEvent, newest: boolean): void {
 	const listing = event.data["listing"] as { id: string; state?: string } | undefined;
 	switch (event.type) {
 		case "listing.created":
@@ -109,7 +100,9 @@ function logEvent(event: WebhookEvent): void {
 		case "listing.reopened":
 		case "listing.state_changed":
 		case "listing.price_changed":
-			console.log(`${event.timestamp} ${event.type} ${listing?.id ?? "?"} state=${listing?.state ?? "?"}`);
+			console.log(
+				`${event.timestamp} ${event.type} ${listing?.id ?? "?"} state=${listing?.state ?? "?"}${newest ? "" : " (older than stored state, skipped)"}`,
+			);
 			break;
 		case "webhook.ping":
 			console.log(`${event.timestamp} ping received; the endpoint works`);
@@ -127,7 +120,8 @@ if (import.meta.main) {
 		process.exit(1);
 	}
 	const port = Number(process.env["PORT"] ?? 8080);
-	createWebhookServer(secret, logEvent).listen(port, () => {
+	const inbox = new WebhookInbox(process.env["HUISLY_WEBHOOK_DB"] ?? "webhooks.sqlite");
+	createWebhookServer(secret, inbox, logEvent).listen(port, () => {
 		console.log(`Listening for Huisly webhooks on http://localhost:${port}/`);
 	});
 }

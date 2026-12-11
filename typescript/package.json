@@ -10,12 +10,12 @@
 	"scripts": {
 		"address-check": "node src/address-check.ts",
 		"supply-count": "node src/supply-count.ts",
-		"webhook-receiver": "node src/webhook-receiver.ts",
+		"webhook-receiver": "node --disable-warning=ExperimentalWarning src/webhook-receiver.ts",
 		"smoke": "node test/live-smoke.ts",
 		"lint": "biome ci .",
 		"format": "biome check --write .",
 		"typecheck": "tsc",
-		"test": "node --test 'test/**/*.test.ts'",
+		"test": "node --disable-warning=ExperimentalWarning --test 'test/**/*.test.ts'",
 		"check": "npm run lint && npm run typecheck && npm test"
 	},
 	"devDependencies": {

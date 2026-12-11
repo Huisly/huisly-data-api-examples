@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from huisly_examples.webhook import WebhookEvent, sign
+from huisly_examples.webhook_inbox import WebhookInbox
 from huisly_examples.webhook_receiver import WebhookServer
 from tests.conftest import fixture
 
@@ -18,9 +19,12 @@ SECRET = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
 
 
 class Receiver:
-    def __init__(self) -> None:
+    def __init__(self, inbox: WebhookInbox | None = None) -> None:
         self.handled: list[WebhookEvent] = []
-        self.server = WebhookServer(("127.0.0.1", 0), SECRET, self.handled.append)
+        self.inbox = inbox or WebhookInbox(":memory:")
+        self.server = WebhookServer(
+            ("127.0.0.1", 0), SECRET, self.inbox, self._handle, worker=False
+        )
         self.url = f"http://127.0.0.1:{self.server.server_port}/"
 
     def deliver(self, event: dict[str, Any], signature: str | None = None) -> int:
@@ -42,8 +46,13 @@ class Receiver:
                 status: int = response.status
         except urllib.error.HTTPError as error:
             status = error.code
-        self.server.events.join()  # wait until the worker has handled what was queued
+        if status == 204:
+            self.server.process_pending()  # what the worker thread does after each delivery
         return status
+
+    def _handle(self, event: WebhookEvent, newest: bool) -> None:
+        if newest:
+            self.handled.append(event)
 
 
 @pytest.fixture
@@ -85,6 +94,12 @@ def test_skips_an_older_event_of_the_same_listing(receiver: Receiver) -> None:
     receiver.deliver(event("00000000-0000-4000-8000-000000000002", "2026-11-15T10:30:00.000Z"))
     receiver.deliver(event("00000000-0000-4000-8000-000000000001", "2026-11-15T10:20:00.000Z"))
     assert [e["timestamp"] for e in receiver.handled] == ["2026-11-15T10:30:00.000Z"]
+
+
+def test_answers_500_when_the_event_cannot_be_stored(receiver: Receiver) -> None:
+    receiver.inbox.close()  # the database is gone: the event cannot be stored durably
+    assert receiver.deliver(fixture("webhook-listing-created")) == 500
+    assert receiver.handled == []
 
 
 def test_answers_405_to_anything_but_post(receiver: Receiver) -> None:
