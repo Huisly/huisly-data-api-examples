@@ -7,17 +7,41 @@
         {
           "houseLetter": null,
           "houseNumberAddition": "1",
-          "propertySlug": "amsterdam-stolwijkstraat-49-1-b7k2m9q4x8zp"
+          "propertySlug": "amsterdam-stolwijkstraat-49-1-b7k2m9q4x8zp",
+          "address": {
+            "street": "Stolwijkstraat",
+            "houseNumber": "49",
+            "houseLetter": null,
+            "houseNumberAddition": "1",
+            "postalCode": "1059XV",
+            "locality": "Amsterdam"
+          }
         },
         {
           "houseLetter": null,
           "houseNumberAddition": "2",
-          "propertySlug": "amsterdam-stolwijkstraat-49-2-c3n8p2r6y1wd"
+          "propertySlug": "amsterdam-stolwijkstraat-49-2-c3n8p2r6y1wd",
+          "address": {
+            "street": "Stolwijkstraat",
+            "houseNumber": "49",
+            "houseLetter": null,
+            "houseNumberAddition": "2",
+            "postalCode": "1059XV",
+            "locality": "Amsterdam"
+          }
         },
         {
           "houseLetter": null,
           "houseNumberAddition": "H",
-          "propertySlug": "amsterdam-stolwijkstraat-49-h-k8d3m2p9x4qz"
+          "propertySlug": "amsterdam-stolwijkstraat-49-h-k8d3m2p9x4qz",
+          "address": {
+            "street": "Stolwijkstraat",
+            "houseNumber": "49",
+            "houseLetter": null,
+            "houseNumberAddition": "H",
+            "postalCode": "1059XV",
+            "locality": "Amsterdam"
+          }
         }
       ]
     }

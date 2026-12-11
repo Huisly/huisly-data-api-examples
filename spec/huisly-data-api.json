@@ -3,7 +3,7 @@
   "info": {
     "title": "Huisly Data API",
     "version": "1",
-    "description": "Dutch housing data as JSON: open listings, properties and neighbourhood figures.\n\nBase URL: `https://api.huisly.nl`.\n## Quick start\n\n1. **Get an API key.** In the [console](https://www.huisly.nl/business), sign in (we email you a code), create an organization, claim the free trial credits on *Home* (or choose a plan under *Billing*), and create a key under *API keys*. The key is shown once.\n2. **Make your first call.** This one is free.\n\n```bash\ncurl \"https://api.huisly.nl/data/v1/places/search?q=Amsterdam\" \\\n  -H \"X-API-Key: YOUR_API_KEY\"\n```\n\n3. **Read the response** (shortened). Each place has a `type` and a `slug`, which name it in other calls.\n\n```json\n{\n  \"data\": [\n    {\n      \"type\": \"locality\",\n      \"slug\": \"amsterdam-c7sh2t\",\n      \"displayName\": \"Amsterdam\",\n      \"parent\": null\n    },\n    {\n      \"type\": \"municipality\",\n      \"slug\": \"amsterdam-gsxxzjaz98rj\",\n      \"displayName\": \"Amsterdam\",\n      \"parent\": null\n    }\n  ]\n}\n```\n\nThen search the listings for sale in the municipality (1 credit):\n\n```bash\ncurl \"https://api.huisly.nl/data/v1/listings/search\" \\\n  -H \"X-API-Key: YOUR_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"listingType\": \"for-sale\", \"places\": [{\"type\": \"municipality\", \"slug\": \"amsterdam-gsxxzjaz98rj\"}], \"limit\": 5}'\n```\n\n## Authentication\n\nSend your API key in the `X-API-Key` header of every request. Keys start with `huis_live_`. Keep them on your server.\n\n## Credits\n\n| Operation | Request | Cost |\n| --- | --- | --- |\n| Check the balance | `GET /data/v1/balance` | Free |\n| Find places | `GET /data/v1/places/search` | Free |\n| Find addresses | `GET /data/v1/addresses/search` | Free |\n| Search listings | `POST /data/v1/listings/search` | 1 credit |\n| Look up a property | `GET /data/v1/properties/lookup` | 2 credits |\n| Get place figures | `GET /data/v1/places/insights` | 2 credits |\n| Look up a sale estimate | `GET /data/v1/valuations/lookup` | 3 credits |\n\n- Only successful (2xx) requests are charged.\n- A plan adds its credits each paid month, and unused credits expire at the end of it. See the [pricing page](https://www.huisly.nl/data/pricing).\n- `GET /data/v1/balance` returns your balance. Usage and the request log are in the console. The balance can lag a moment and dip slightly below zero, which the next month's credits cover.\n\n## Rate limits\n\nEach API key has a limit per minute, free requests included. Past it, a request gets a 429 `rate_limited` with a `Retry-After` header: the seconds to wait. It costs nothing.\n\n## Pagination\n\nThe listing search pages: 20 listings by default, up to 50 with `limit`. Send `pagination.nextCursor` as `cursor`, with the same search, until it is `null`. Each page costs 1 credit. The list of Woningrapport orders pages the same way, for free.\n\n## Errors\n\nThe body is always `{ \"error\": { \"code\": \"...\", \"message\": \"...\" } }`. Branch on `code`, not `message`.\n\n| Status | Meaning | What to do |\n| --- | --- | --- |\n| 400 | Invalid request | Fix it. Each operation lists its codes. |\n| 401 | Missing, unknown or revoked key | Check the key. |\n| 402 | Not enough credits | Add credits. |\n| 404 | No such path or method, or no such item (`unknown_order`) | Check the URL and the ID. |\n| 409 | Several matches | Narrow the request. |\n| 429 | Too many requests | Wait for `Retry-After`. |\n| 5xx | Server error, or unavailable for now (503) | Try again later. It costs nothing. |\n\nAccepted requests have an `X-Request-Id` header. Quote it to support.\n\n## Data formats\n\n- Prices are euro cents in a string: `\"42500000\"` is €425,000. WOZ values and place figures in euros are numbers.\n- Areas are in square metres, timestamps are RFC 3339 in UTC.\n- `null` means unknown. A declared field is never left out.\n- Examples are sample data.\n\n## Data and licences\n\n- Property facts come from the BAG, the Kadaster and EP-Online (RVO). Listing text, images and prices come from the providers, named on each advertisement.\n- Place figures need credit: CBS, EP-Online (RVO), the Ministry of the Interior and Kingdom Relations (Leefbaarometer) and the police via CBS (crime). Show the response's `attribution` wherever you republish them. A registered energy label carries its own.\n\n## Woningrapport\n\nThe Woningrapport is the Kadaster's report about one home (rights, mortgages, the parcel and more), which consumers buy on huisly.nl. Your organization orders it here and pays it by checkout, not with credits:\n\n1. `GET /data/v1/woningrapports/price` gives the price: the consumer price, less a discount while your organization has an active subscription (`discountApplies`).\n2. `POST /data/v1/woningrapports/orders` with the home and the version of the Business Terms your organization accepts returns the order and its `checkoutUrl`. Open it in a browser and pay; Paddle sends the invoice to the email entered there.\n3. Once paid, Huisly gets the report from the Kadaster, usually within minutes. Poll `GET /data/v1/woningrapports/orders/lookup` until `status` is `delivered`.\n4. `GET /data/v1/woningrapports/pdf` returns the PDF (`application/pdf`) in Dutch or English, until `reportAvailableUntil`, 30 days after delivery.\n\nIf the Kadaster delivers none of the paid parts, the payment is refunded in full.\n\n## Webhooks\n\nBe told when a listing changes instead of polling the listing search. Add an HTTPS endpoint in the console, on port 443 or 8443 and a public host name, and Huisly sends it a `POST` with a JSON body for each event. Webhooks are for organizations with a paid Data API plan. An endpoint can limit its listing events by listing type, places and filters, as in the listing search.\n\n### Events\n\n- `listing.created`: a new listing\n- `listing.closed`: a listing closed\n- `listing.reopened`: a listing reopened\n- `listing.price_changed`: a listing's price changed\n- `listing.state_changed`: a listing's state changed\n- `credits.low`: credits are running low\n- `credits.exhausted`: credits are used up\n- `webhook.ping`: a test event\n\nEvery body has an `id`, a `type`, a `timestamp` (when it happened) and `data`. A listing event has `data.listing`: the listing as the listing search serves it, as it is when the delivery is queued. The account events have `data: { balance, lowMark }`. Ignore fields and event types you don't know.\n\n```json\n{\n  \"id\": \"3f6d8a52-91c4-4b0e-8f1a-5d2c7e9b4a10\",\n  \"type\": \"listing.price_changed\",\n  \"timestamp\": \"2026-11-15T10:21:08.412Z\",\n  \"data\": {\n    \"listing\": { \"id\": \"0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10\", \"priceCents\": \"42500000\", \"...\": \"the listing, as in the listing search\" },\n    \"previousPriceCents\": \"43500000\",\n    \"priceCents\": \"42500000\"\n  }\n}\n```\n\n### Pricing\n\n- Listing events cost 1 credit per started block of 10 events per organization, charged when the block starts. An event counts once, however many endpoints get it and however often it is retried, and it stays charged if it is never delivered.\n- Tests (`webhook.ping`) and account events (`credits.low`, `credits.exhausted`) are free.\n- Without credits, listing events wait up to 72 hours, then expire undelivered.\n- `credits.low` is sent when your balance falls below 10% of the paid plan's monthly credits, and `credits.exhausted` when it is below one credit. Each is sent again only after the balance has been back above the low mark.\n\n### Verifying the signature\n\nEvery request has the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`, as in [Standard Webhooks](https://www.standardwebhooks.com). Check the signature before you trust a request. The endpoint's secret (`whsec_` and base64) is shown once. The signature is the base64 HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>`, keyed with the bytes of the base64 after `whsec_`. Use the raw body, reject a timestamp more than 5 minutes from your clock, and accept the request if any signature matches: for 24 hours after you rotate a secret, the header has two.\n\n```javascript\nconst { createHmac, timingSafeEqual } = require(\"node:crypto\");\n\n// secret: \"whsec_...\". headers: the request's headers, lower case. rawBody: the body as received.\nfunction verifyWebhook(secret, headers, rawBody) {\n  const id = headers[\"webhook-id\"], timestamp = headers[\"webhook-timestamp\"];\n  if (!(Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300)) throw new Error(\"The timestamp is too far from now\");\n  const key = Buffer.from(secret.slice(\"whsec_\".length), \"base64\");\n  const expected = createHmac(\"sha256\", key).update(id + \".\" + timestamp + \".\").update(rawBody).digest();\n  const matches = (headers[\"webhook-signature\"] ?? \"\").split(\" \").some((candidate) => {\n    const [version, signature] = candidate.split(\",\");\n    const actual = Buffer.from(signature ?? \"\", \"base64\");\n    return version === \"v1\" && actual.length === expected.length && timingSafeEqual(actual, expected);\n  });\n  if (!matches) throw new Error(\"No signature matches\");\n  return JSON.parse(rawBody.toString());\n}\n```\n\n### Retries and idempotency\n\n- Reply with any 2xx status within 15 seconds, before slow work. The response body is not read.\n- Delivery is at least once and not in order. Dedupe on `webhook-id`, and keep the newest of two events of one listing by `timestamp`.\n- Anything else (another status, a timeout, a failed connection, a redirect) is tried again after 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, 10 hours, 14 hours, 20 hours, 24 hours, then given up, after about 3 days.\n- A 410 disables the endpoint and drops its queued events.\n\n## Compatibility and versions\n\n`/data/v1` is the only version, and it only grows. Ignore response fields you don't know, treat unknown enum values (error codes too) as unknown, and handle other status codes by class (4xx, 5xx). An unknown request field is a 400.\n\n### Changelog\n\n- **2026-12-03**: A listing can include `priceWithUnknownPeriodCents`, the advertised amount in euro cents as a string when the advertisement gives a price without a known period. In this case `priceCents`, `statedPriceCents` and `priceBasis` are `null`. Other listings omit the new field.\n- **2026-11-26**: Two new nullable fields, always present: a listing has `statedPriceCents` and `priceBasis` (`per-month`, `per-year`, `per-m2-year`, `per-m2-month`, `per-room`, `fixed`, `per-m2`). They are set when the advertisement states its price on another basis than `priceCents` (for example EUR 57,000 per year, where `priceCents` stays the monthly amount), and `null` otherwise. `priceCents` is unchanged.\n- **2026-11-23**: Sale estimates cover far more homes: a new `method`, `comparables`, values a home without a usable WOZ value from the asking prices nearby, with its own measured range; a new `groundLease`, `ongoing`, marks a home valued as if its ongoing ground lease were bought off. A listing that is not a plain vacant sale no longer withholds the estimate: it is only not compared.\n- **2026-11-21**: Order the Woningrapport for a home, paid by a checkout link at the consumer price less a discount for subscribers, and download it as a PDF in Dutch or English (`/data/v1/woningrapports/...`). The PDF is the first response that isn't JSON.\n- **2026-11-21**: Each sale estimate scenario carries its central estimate (`pointCents`) and a likely range (`likelyLowCents`, `likelyHighCents`), with `evidence.likelyCoverage`; a new `method`, `woz_comparables_and_ask`, also weighs the home's own asking price.\n- **2026-11-20**: A sale estimate costs 3 credits and also carries the property, the homes for sale nearby, the local market and its `method`.\n- **2026-11-19**: Sale valuation lookup for a property or new-build unit, subject to coverage.\n- **2026-11-16**: The credit cost of an operation is given as `x-huisly-credit-cost` in this document.\n- **2026-11-15**: Listings have `state`, `stateSince`, `statusLabel` and `registeredConstructionYear`. The listing search takes `excludeUnderOffer`.\n- **2026-11-13**: Property lookup by address, the free address search, and `crime` and `liveability` on places.\n- **2026-11-12**: Listings and properties carry more data: images, agencies, energy labels, parcels, WOZ values and listing history.\n- **2026-11-11**: A rate limit per API key.\n- **2026-11-10**: Property lookup and place insights.\n- **2026-11-08**: First version: balance, place search and listing search.\n\n## Support\n\nMail [sales@huisly.nl](mailto:sales@huisly.nl) with a question, and include the `X-Request-Id` if you have one.",
+    "description": "Dutch housing data as JSON: open listings, properties and neighbourhood figures.\n\nBase URL: `https://api.huisly.nl`.\n## Quick start\n\n1. **Get an API key.** In the [console](https://www.huisly.nl/business), sign in (we email you a code), create an organization, claim the free trial credits on *Home* (or choose a plan under *Billing*), and create a key under *API keys*. The key is shown once.\n2. **Make your first call.** This one is free.\n\n```bash\ncurl \"https://api.huisly.nl/data/v1/places/search?q=Amsterdam\" \\\n  -H \"X-API-Key: YOUR_API_KEY\"\n```\n\n3. **Read the response** (shortened). Each place has a `type` and a `slug`, which name it in other calls.\n\n```json\n{\n  \"data\": [\n    {\n      \"type\": \"locality\",\n      \"slug\": \"amsterdam-c7sh2t\",\n      \"displayName\": \"Amsterdam\",\n      \"parent\": null\n    },\n    {\n      \"type\": \"municipality\",\n      \"slug\": \"amsterdam-gsxxzjaz98rj\",\n      \"displayName\": \"Amsterdam\",\n      \"parent\": null\n    }\n  ]\n}\n```\n\nThen search the listings for sale in the municipality (1 credit):\n\n```bash\ncurl \"https://api.huisly.nl/data/v1/listings/search\" \\\n  -H \"X-API-Key: YOUR_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"listingType\": \"for-sale\", \"places\": [{\"type\": \"municipality\", \"slug\": \"amsterdam-gsxxzjaz98rj\"}], \"limit\": 5}'\n```\n\nRunnable examples in TypeScript and Python (an address check and open listings per district as CSV, and a webhook receiver) are in the [examples repository](https://github.com/Huisly/huisly-data-api-examples).\n\n## Authentication\n\nSend your API key in the `X-API-Key` header of every request. Keys start with `huis_live_`. Keep them on your server.\n\n## Credits\n\n| Operation | Request | Cost |\n| --- | --- | --- |\n| Check the balance | `GET /data/v1/balance` | Free |\n| Find places | `GET /data/v1/places/search` | Free |\n| Find addresses | `GET /data/v1/addresses/search` | Free |\n| Search listings | `POST /data/v1/listings/search` | 1 credit |\n| Look up a property | `GET /data/v1/properties/lookup` | 2 credits |\n| Get place figures | `GET /data/v1/places/insights` | 2 credits |\n| Look up a sale estimate | `GET /data/v1/valuations/lookup` | 3 credits |\n\n- Only successful (2xx) requests are charged.\n- A plan adds its credits each paid month, and unused credits expire at the end of it. See the [pricing page](https://www.huisly.nl/data/pricing).\n- `GET /data/v1/balance` returns your balance. Usage and the request log are in the console. The balance can lag a moment and dip slightly below zero, which the next month's credits cover.\n\n## Rate limits\n\nEach API key has a limit per minute, free requests included. Past it, a request gets a 429 `rate_limited` with a `Retry-After` header: the seconds to wait. It costs nothing.\n\n## Pagination\n\nThe listing search pages: 20 listings by default, up to 50 with `limit`. Send `pagination.nextCursor` as `cursor`, with the same search, until it is `null`. Each page costs 1 credit.\n\n## Errors\n\nThe body is always `{ \"error\": { \"code\": \"...\", \"message\": \"...\" } }`. Branch on `code`, not `message`.\n\n| Status | Meaning | What to do |\n| --- | --- | --- |\n| 400 | Invalid request | Fix it. Each operation lists its codes. |\n| 401 | Missing, unknown or revoked key | Check the key. |\n| 402 | Not enough credits | Add credits. |\n| 404 | No such path or method | Check the URL. |\n| 409 | Several matches | Narrow the request. |\n| 429 | Too many requests | Wait for `Retry-After`. |\n| 5xx | Server error, or unavailable for now (503) | Try again later. It costs nothing. |\n\nAccepted requests have an `X-Request-Id` header. Quote it to support.\n\n## Data formats\n\n- Prices are euro cents in a string: `\"42500000\"` is €425,000. WOZ values and place figures in euros are numbers.\n- Areas are in square metres, timestamps are RFC 3339 in UTC.\n- `null` means unknown. A required field is never left out; an optional one is marked so in its schema.\n- Examples are sample data.\n\n## Data and licences\n\n- Property facts come from the BAG, the Kadaster and EP-Online (RVO). Listing text, images and prices come from the providers, named on each advertisement.\n- Place figures need credit: CBS, EP-Online (RVO), the Ministry of the Interior and Kingdom Relations (Leefbaarometer) and the police via CBS (crime). Show the response's `attribution` wherever you republish them. A registered energy label carries its own.\n\n## Webhooks\n\nBe told when a listing changes instead of polling the listing search. Add an HTTPS endpoint in the console, on port 443 or 8443 and a public host name, and Huisly sends it a `POST` with a JSON body for each event. Webhooks are for organizations with a paid Data API plan. An endpoint can limit its listing events by listing type, places and filters, as in the listing search.\n\n### Events\n\n- `listing.created`: a new listing\n- `listing.closed`: a listing closed\n- `listing.reopened`: a listing reopened\n- `listing.price_changed`: a listing's price changed\n- `listing.state_changed`: a listing's state changed\n- `credits.low`: credits are running low\n- `credits.exhausted`: credits are used up\n- `webhook.ping`: a test event\n\nEvery body has an `id`, a `type`, a `timestamp` (when it happened) and `data`. A listing event has `data.listing`: the listing as the listing search serves it, as it is when the delivery is queued. The account events have `data: { balance, lowMark }`. Ignore fields and event types you don't know.\n\n```json\n{\n  \"id\": \"3f6d8a52-91c4-4b0e-8f1a-5d2c7e9b4a10\",\n  \"type\": \"listing.price_changed\",\n  \"timestamp\": \"2026-11-15T10:21:08.412Z\",\n  \"data\": {\n    \"listing\": { \"id\": \"0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10\", \"priceCents\": \"42500000\", \"...\": \"the listing, as in the listing search\" },\n    \"previousPriceCents\": \"43500000\",\n    \"priceCents\": \"42500000\"\n  }\n}\n```\n\n### Pricing\n\n- Listing events cost 1 credit per started block of 10 events per organization, charged when the block starts. An event counts once, however many endpoints get it and however often it is retried, and it stays charged if it is never delivered.\n- Tests (`webhook.ping`) and account events (`credits.low`, `credits.exhausted`) are free.\n- Without credits, listing events wait up to 72 hours, then expire undelivered.\n- `credits.low` is sent when your balance falls below 10% of the paid plan's monthly credits, and `credits.exhausted` when it is below one credit. Each is sent again only after the balance has been back above the low mark.\n\n### Verifying the signature\n\nEvery request has the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`, as in [Standard Webhooks](https://www.standardwebhooks.com). Check the signature before you trust a request. The endpoint's secret (`whsec_` and base64) is shown once. The signature is the base64 HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>`, keyed with the bytes of the base64 after `whsec_`. Use the raw body, reject a timestamp more than 5 minutes from your clock, and accept the request if any signature matches: for 24 hours after you rotate a secret, the header has two.\n\n```javascript\nconst { createHmac, timingSafeEqual } = require(\"node:crypto\");\n\n// secret: \"whsec_...\". headers: the request's headers, lower case. rawBody: the body as received.\nfunction verifyWebhook(secret, headers, rawBody) {\n  const id = headers[\"webhook-id\"], timestamp = headers[\"webhook-timestamp\"];\n  if (!(Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300)) throw new Error(\"The timestamp is too far from now\");\n  const key = Buffer.from(secret.slice(\"whsec_\".length), \"base64\");\n  const expected = createHmac(\"sha256\", key).update(id + \".\" + timestamp + \".\").update(rawBody).digest();\n  const matches = (headers[\"webhook-signature\"] ?? \"\").split(\" \").some((candidate) => {\n    const [version, signature] = candidate.split(\",\");\n    const actual = Buffer.from(signature ?? \"\", \"base64\");\n    return version === \"v1\" && actual.length === expected.length && timingSafeEqual(actual, expected);\n  });\n  if (!matches) throw new Error(\"No signature matches\");\n  return JSON.parse(rawBody.toString());\n}\n```\n\nA complete receiver in TypeScript and Python, with tests against the Standard Webhooks test vector, is in the [examples repository](https://github.com/Huisly/huisly-data-api-examples).\n\n### Retries and idempotency\n\n- Reply with any 2xx status within 15 seconds, before slow work. The response body is not read.\n- Delivery is at least once and not in order. Dedupe on `webhook-id`, and keep the newest of two events of one listing by `timestamp`.\n- Anything else (another status, a timeout, a failed connection, a redirect) is tried again after 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, 10 hours, 14 hours, 20 hours, 24 hours, then given up, after about 3 days.\n- A 410 disables the endpoint and drops its queued events.\n\n## Compatibility and versions\n\n`/data/v1` is the only version, and it only grows. Ignore response fields you don't know, treat unknown enum values (error codes too) as unknown, and handle other status codes by class (4xx, 5xx). An unknown request field is a 400.\n\n### Changelog\n\n- **2026-12-11**: Each candidate of a `409 ambiguous_address` can carry `address` (street, house number, letter, addition, postal code and town), so you can show which home each one is. Optional: treat a candidate without it as before.\n- **2026-12-11**: Reading an address (the address search, and the property and valuation lookups by address) can answer `503 search_timeout` with a `Retry-After` header when it takes too long twice in a row, most often during a moment of heavy load. Try again after that many seconds; nothing is charged. The same case was a `500` before.\n- **2026-12-03**: A listing can include `priceWithUnknownPeriodCents`, the advertised amount in euro cents as a string when the advertisement gives a price without a known period. In this case `priceCents`, `statedPriceCents` and `priceBasis` are `null`. Other listings omit the new field.\n- **2026-11-26**: Two new nullable fields, always present: a listing has `statedPriceCents` and `priceBasis` (`per-month`, `per-year`, `per-m2-year`, `per-m2-month`, `per-room`, `fixed`, `per-m2`). They are set when the advertisement states its price on another basis than `priceCents` (for example EUR 57,000 per year, where `priceCents` stays the monthly amount), and `null` otherwise. `priceCents` is unchanged.\n- **2026-11-23**: Sale estimates cover far more homes: a new `method`, `comparables`, values a home without a usable WOZ value from the asking prices nearby, with its own measured range; a new `groundLease`, `ongoing`, marks a home valued as if its ongoing ground lease were bought off. A listing that is not a plain vacant sale no longer withholds the estimate: it is only not compared.\n- **2026-11-21**: Each sale estimate scenario carries its central estimate (`pointCents`) and a likely range (`likelyLowCents`, `likelyHighCents`), with `evidence.likelyCoverage`; a new `method`, `woz_comparables_and_ask`, also weighs the home's own asking price.\n- **2026-11-20**: A sale estimate costs 3 credits and also carries the property, the homes for sale nearby, the local market and its `method`.\n- **2026-11-19**: Sale valuation lookup for a property or new-build unit, subject to coverage.\n- **2026-11-16**: The credit cost of an operation is given as `x-huisly-credit-cost` in this document.\n- **2026-11-15**: Listings have `state`, `stateSince`, `statusLabel` and `registeredConstructionYear`. The listing search takes `excludeUnderOffer`.\n- **2026-11-13**: Property lookup by address, the free address search, and `crime` and `liveability` on places.\n- **2026-11-12**: Listings and properties carry more data: images, agencies, energy labels, parcels, WOZ values and listing history.\n- **2026-11-11**: A rate limit per API key.\n- **2026-11-10**: Property lookup and place insights.\n- **2026-11-08**: First version: balance, place search and listing search.\n\n## Support\n\nMail [sales@huisly.nl](mailto:sales@huisly.nl) with a question, and include the `X-Request-Id` if you have one.",
     "contact": {
       "name": "Huisly Data",
       "url": "https://www.huisly.nl/data",
@@ -284,7 +284,7 @@
           "Addresses"
         ],
         "summary": "Find addresses",
-        "description": "Finds homes and streets from what a person types. Each home has the `propertySlug` the property lookup takes.\n\n- A street finds that street in each town, with `hint` `add_house_number`.\n- A street and house number, or a postal code and house number, finds the homes with that number. Without a letter or addition it finds all of them.\n\nNothing found is a 200 with an empty `data` and `hint` `no_match`. Homes whose data is unavailable are left out.\n\nFree, but limited per second: past the limit you get a 429 with `Retry-After: 1`. Wait a moment after each keystroke.",
+        "description": "Finds homes and streets from what a person types. Each home has the `propertySlug` the property lookup takes.\n\n- A street finds that street in each town, with `hint` `add_house_number`.\n- A street and house number, or a postal code and house number, finds the homes with that number. Without a letter or addition it finds all of them.\n\nNothing found is a 200 with an empty `data` and `hint` `no_match`. Homes whose data is unavailable are left out.\n\nFree, but limited per second: past the limit you get a 429 with `Retry-After: 1`. Wait a moment after each keystroke.\n\nA search that takes too long twice is a 503 `search_timeout` with `Retry-After`. Try again after that many seconds.",
         "parameters": [
           {
             "name": "q",
@@ -414,6 +414,34 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ServerError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable for now. Try again later. Nothing is charged.\n\n- `search_timeout`: Reading the address took too long, most often during a moment of heavy load. Try again after `Retry-After` seconds. Nothing is charged.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before trying again. Sent with `search_timeout`; not with the other 503 codes.",
+                "required": false,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d*$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchAddressesUnavailableError"
                 }
               }
             }
@@ -691,7 +719,7 @@
             }
           },
           "409": {
-            "description": "More than one match.\n\n- `ambiguous_address`: Several properties have this address. `details.candidates` lists them: send a `houseLetter` and `houseNumberAddition`, or a `slug`.",
+            "description": "More than one match.\n\n- `ambiguous_address`: Several properties have this address. `details.candidates` lists them, each with its slug and, when known, its `address`: send a `houseLetter` and `houseNumberAddition`, or a `slug`.",
             "headers": {
               "X-Request-Id": {
                 "description": "The request's ID in your organization's request log. Quote it to support.",
@@ -746,6 +774,34 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ServerError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable for now. Try again later. Nothing is charged.\n\n- `search_timeout`: Reading the address took too long, most often during a moment of heavy load. Try again after `Retry-After` seconds. Nothing is charged.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before trying again. Sent with `search_timeout`; not with the other 503 codes.",
+                "required": false,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d*$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupPropertyUnavailableError"
                 }
               }
             }
@@ -1058,7 +1114,7 @@
             }
           },
           "409": {
-            "description": "More than one match.\n\n- `ambiguous_address`: Several properties have this address. `details.candidates` lists them: send a `houseLetter` and `houseNumberAddition`, or a `slug`.",
+            "description": "More than one match.\n\n- `ambiguous_address`: Several properties have this address. `details.candidates` lists them, each with its slug and, when known, its `address`: send a `houseLetter` and `houseNumberAddition`, or a `slug`.",
             "headers": {
               "X-Request-Id": {
                 "description": "The request's ID in your organization's request log. Quote it to support.",
@@ -1113,6 +1169,34 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ServerError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable for now. Try again later. Nothing is charged.\n\n- `search_timeout`: Reading the address took too long, most often during a moment of heavy load. Try again after `Retry-After` seconds. Nothing is charged.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before trying again. Sent with `search_timeout`; not with the other 503 codes.",
+                "required": false,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d*$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupSaleValuationUnavailableError"
                 }
               }
             }
@@ -1726,6 +1810,10 @@
             "examples": [
               "amsterdam-stolwijkstraat-49-h-k8d3m2p9x4qz"
             ]
+          },
+          "address": {
+            "description": "The candidate's full address, to show a person which home each candidate is. Optional: a response may come without it.",
+            "$ref": "#/components/schemas/AmbiguousAddressCandidateAddress"
           }
         },
         "required": [
@@ -1734,6 +1822,71 @@
           "propertySlug"
         ],
         "description": "A property the address may mean."
+      },
+      "AmbiguousAddressCandidateAddress": {
+        "type": "object",
+        "properties": {
+          "street": {
+            "type": "string",
+            "description": "The street's name (openbare ruimte in the BAG).",
+            "examples": [
+              "Stolwijkstraat"
+            ]
+          },
+          "houseNumber": {
+            "type": "string",
+            "description": "The house number (huisnummer in the BAG).",
+            "examples": [
+              "49"
+            ]
+          },
+          "houseLetter": {
+            "description": "The house letter, or `null`.",
+            "examples": [
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "houseNumberAddition": {
+            "description": "The house number addition, or `null`.",
+            "examples": [
+              "H"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postalCode": {
+            "description": "Four digits and two capital letters, without a space, or `null`.",
+            "examples": [
+              "1059XV"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "locality": {
+            "type": "string",
+            "description": "The town the address lies in (woonplaats in the BAG).",
+            "examples": [
+              "Amsterdam"
+            ]
+          }
+        },
+        "required": [
+          "street",
+          "houseNumber",
+          "houseLetter",
+          "houseNumberAddition",
+          "postalCode",
+          "locality"
+        ],
+        "description": "The candidate's address."
       },
       "AmbiguousAddressError": {
         "type": "object",
@@ -1789,17 +1942,41 @@
                   {
                     "houseLetter": null,
                     "houseNumberAddition": "1",
-                    "propertySlug": "amsterdam-stolwijkstraat-49-1-b7k2m9q4x8zp"
+                    "propertySlug": "amsterdam-stolwijkstraat-49-1-b7k2m9q4x8zp",
+                    "address": {
+                      "street": "Stolwijkstraat",
+                      "houseNumber": "49",
+                      "houseLetter": null,
+                      "houseNumberAddition": "1",
+                      "postalCode": "1059XV",
+                      "locality": "Amsterdam"
+                    }
                   },
                   {
                     "houseLetter": null,
                     "houseNumberAddition": "2",
-                    "propertySlug": "amsterdam-stolwijkstraat-49-2-c3n8p2r6y1wd"
+                    "propertySlug": "amsterdam-stolwijkstraat-49-2-c3n8p2r6y1wd",
+                    "address": {
+                      "street": "Stolwijkstraat",
+                      "houseNumber": "49",
+                      "houseLetter": null,
+                      "houseNumberAddition": "2",
+                      "postalCode": "1059XV",
+                      "locality": "Amsterdam"
+                    }
                   },
                   {
                     "houseLetter": null,
                     "houseNumberAddition": "H",
-                    "propertySlug": "amsterdam-stolwijkstraat-49-h-k8d3m2p9x4qz"
+                    "propertySlug": "amsterdam-stolwijkstraat-49-h-k8d3m2p9x4qz",
+                    "address": {
+                      "street": "Stolwijkstraat",
+                      "houseNumber": "49",
+                      "houseLetter": null,
+                      "houseNumberAddition": "H",
+                      "postalCode": "1059XV",
+                      "locality": "Amsterdam"
+                    }
                   }
                 ]
               }
@@ -4348,6 +4525,43 @@
           }
         ]
       },
+      "LookupPropertyUnavailableError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "search_timeout"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "search_timeout",
+              "message": "The address search took too long. Try again after Retry-After seconds"
+            }
+          }
+        ]
+      },
       "LookupSaleValuationBadRequestError": {
         "type": "object",
         "properties": {
@@ -4395,6 +4609,43 @@
             "error": {
               "code": "unknown_address",
               "message": "No property has this address"
+            }
+          }
+        ]
+      },
+      "LookupSaleValuationUnavailableError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "search_timeout"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "search_timeout",
+              "message": "The address search took too long. Try again after Retry-After seconds"
             }
           }
         ]
@@ -10276,6 +10527,43 @@
           {
             "data": [],
             "hint": "no_match"
+          }
+        ]
+      },
+      "SearchAddressesUnavailableError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "search_timeout"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "search_timeout",
+              "message": "The address search took too long. Try again after Retry-After seconds"
+            }
           }
         ]
       },
