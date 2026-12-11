@@ -12,8 +12,8 @@ miss.
 Before you open a pull request:
 
 ```sh
-cd typescript && npm run check
-cd python && uv run ruff format --check . ../fixtures && uv run ruff check . ../fixtures && uv run mypy && uv run pytest
+(cd typescript && npm ci && npm run check)
+(cd python && uv sync --locked && uv run ruff format --check . ../fixtures && uv run ruff check . ../fixtures && uv run mypy && uv run pytest)
 ```
 
 By contributing you agree that your contribution is licensed under the [MIT license](LICENSE).

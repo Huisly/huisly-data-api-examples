@@ -71,6 +71,16 @@ def test_refuses_a_bad_signature(receiver: Receiver) -> None:
     assert receiver.handled == []
 
 
+@pytest.mark.parametrize(("length", "status"), [("-1", 400), ("invalid", 400), ("1048577", 413)])
+def test_refuses_invalid_body_lengths(receiver: Receiver, length: str, status: int) -> None:
+    request = urllib.request.Request(  # noqa: S310
+        receiver.url, method="POST", headers={"Content-Length": length}
+    )
+    with pytest.raises(urllib.error.HTTPError) as raised:
+        urllib.request.urlopen(request, timeout=1)  # noqa: S310
+    assert raised.value.code == status
+
+
 def test_skips_an_older_event_of_the_same_listing(receiver: Receiver) -> None:
     receiver.deliver(event("00000000-0000-4000-8000-000000000002", "2026-11-15T10:30:00.000Z"))
     receiver.deliver(event("00000000-0000-4000-8000-000000000001", "2026-11-15T10:20:00.000Z"))

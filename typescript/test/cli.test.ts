@@ -33,4 +33,13 @@ describe("command line", () => {
 	it("exits 2 with usage on missing arguments", async () => {
 		await assert.rejects(cli("address-check.ts", [], "http://127.0.0.1:9"), { code: 2 });
 	});
+
+	it("rejects a page cap that is fractional or infinite", async () => {
+		for (const maxPages of ["2.5", "Infinity"]) {
+			await assert.rejects(
+				cli("supply-count.ts", ["Amsterdam", "--max-pages", maxPages], "http://127.0.0.1:9"),
+				{ code: 2 },
+			);
+		}
+	});
 });

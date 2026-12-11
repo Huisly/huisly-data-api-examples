@@ -12,16 +12,15 @@ Python 3.12+), and has tests that need no API key.
 
 ```sh
 git clone https://github.com/Huisly/huisly-data-api-examples.git
-cd huisly-data-api-examples/typescript
+cd huisly-data-api-examples
 export HUISLY_API_KEY=huis_live_...   # from the console; a new organization gets 250 free credits
-node src/address-check.ts 1015CC 999 --addition 2
+node typescript/src/address-check.ts 1015CC 999 --addition 2
 ```
 
 Python, with [uv](https://docs.astral.sh/uv/):
 
 ```sh
-cd huisly-data-api-examples/python
-uv run address-check 1015CC 999 --addition 2
+(cd python && uv run address-check 1015CC 999 --addition 2)
 ```
 
 ## Examples
@@ -29,13 +28,15 @@ uv run address-check 1015CC 999 --addition 2
 | Example | What it does | Cost | TypeScript | Python |
 | --- | --- | --- | --- | --- |
 | Address check | Postal code and house number in; BAG ids, newest WOZ value and registered energy label out. For intake and onboarding forms. | 2 credits; unknown or ambiguous address free | [`address-check.ts`](typescript/src/address-check.ts) | [`address_check.py`](python/src/huisly_examples/address_check.py) |
-| Supply count | Open listings per wijk (CBS district) of one or more municipalities, as CSV. Run it weekly to follow advertised supply. | 1 credit per 50 listings | [`supply-count.ts`](typescript/src/supply-count.ts) | [`supply_count.py`](python/src/huisly_examples/supply_count.py) |
-| Webhook receiver | Verifies the signature of listing events, acknowledges at once, drops repeats and out-of-order events. | 1 credit per 10 events, paid plans | [`webhook-receiver.ts`](typescript/src/webhook-receiver.ts) | [`webhook_receiver.py`](python/src/huisly_examples/webhook_receiver.py) |
+| Supply count | Open listings per wijk (CBS district) of one or more municipalities, as CSV. Run it weekly to follow advertised supply. | 1 credit per page of up to 50 listings | [`supply-count.ts`](typescript/src/supply-count.ts) | [`supply_count.py`](python/src/huisly_examples/supply_count.py) |
+| Webhook receiver | Verifies the signature of listing events, acknowledges at once, drops repeats and out-of-order events. | 1 credit per started block of 10 listing events per organization, paid plans | [`webhook-receiver.ts`](typescript/src/webhook-receiver.ts) | [`webhook_receiver.py`](python/src/huisly_examples/webhook_receiver.py) |
 
-The API client in each language ([`client.ts`](typescript/src/client.ts),
-[`client.py`](python/src/huisly_examples/client.py)) is one short file: the `X-API-Key` header,
-errors raised with the API's `code`, and a retry on 429 (honouring `Retry-After`) and 5xx, which
-are not charged. Copy it if it fits; nothing here is a published SDK.
+Run the TypeScript commands below from `typescript/` and the `uv` commands from `python/`.
+
+The API clients ([`client.ts`](typescript/src/client.ts),
+[`client.py`](python/src/huisly_examples/client.py)) send `X-API-Key`, reject redirects and raise
+errors with the API's `code`. They retry 429 and 5xx responses, which are free. If `Retry-After`
+exceeds the 30-second wait budget, the client returns the error to the caller.
 
 ### Address check
 
@@ -90,8 +91,8 @@ Output of the test fixtures, not real counts.
   once there. A listing without a known district is counted under `(unknown)`.
 - The count is what is open on Huisly when the run reads it: a consistent measure to compare week
   by week, not a census of every home on the market.
-- It reads every page, 50 listings per credit. `--max-pages` (default 40) stops a run that would
-  spend more, and then writes nothing rather than a partial count.
+- It reads every page, one credit per page of up to 50 listings. `--max-pages` (default 40) stops
+  a run that would spend more, and then writes nothing rather than a partial count.
 - Schedule it with cron or a CI schedule and keep each week's file; `counted_on` is the UTC date.
 
 ### Webhook receiver
@@ -104,8 +105,8 @@ node src/webhook-receiver.ts             # or: uv run webhook-receiver; listens 
 Huisly delivers to a public HTTPS URL on port 443 or 8443, so put the receiver behind your TLS
 proxy, or a tunnel while you develop, and send a test event (`webhook.ping`) from the console.
 Signatures follow [Standard Webhooks](https://www.standardwebhooks.com), and the tests check
-against its published test vector. The receiver keeps its de-duplication in memory; keep it in
-your database in production.
+against its published test vector. The example logs events and tracks duplicates in memory. An
+acknowledged event can be lost if the process exits before logging it.
 
 ## Tests
 
@@ -114,8 +115,8 @@ No key needed. The tests run each example against a local mock of the API that s
 fixture against the spec's schemas, so a fixture cannot drift from the real contract unnoticed.
 
 ```sh
-cd typescript && npm ci && npm run check   # Biome, tsc --strict, node:test
-cd python && uv run ruff check . && uv run mypy && uv run pytest
+(cd typescript && npm ci && npm run check)   # Biome, tsc --strict, node:test
+(cd python && uv run ruff check . && uv run mypy && uv run pytest)
 ```
 
 A [weekly job](.github/workflows/spec-drift.yml) runs both suites against the published spec.

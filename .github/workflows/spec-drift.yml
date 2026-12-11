@@ -30,11 +30,11 @@ jobs:
             echo "::warning::The published spec differs from spec/huisly-data-api.json"
           fi
           mv published.json spec/huisly-data-api.json
-      - name: Fixtures still build and validate
-        run: python3 fixtures/build.py
       - name: TypeScript tests
         working-directory: typescript
         run: npm ci --ignore-scripts && npm test
       - name: Python tests
         working-directory: python
         run: uv sync --locked && uv run pytest
+      - name: Published examples still generate fixtures
+        run: python3 fixtures/build.py

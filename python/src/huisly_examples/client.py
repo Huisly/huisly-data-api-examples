@@ -14,9 +14,23 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping
-from typing import Any
+from http.client import HTTPMessage
+from typing import IO, Any
 
 DEFAULT_BASE_URL = "https://api.huisly.nl"
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(  # noqa: PLR0917 (urllib handler signature)
+        self,
+        req: urllib.request.Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: HTTPMessage,
+        newurl: str,
+    ) -> None:
+        return None
 
 
 class HuislyApiError(Exception):
@@ -65,6 +79,7 @@ class HuislyClient:
         self._max_wait_seconds = max_wait_seconds
         self._timeout_seconds = timeout_seconds
         self._sleep = sleep
+        self._opener = urllib.request.build_opener(_NoRedirect())
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ) -> HuislyClient:
@@ -90,7 +105,7 @@ class HuislyClient:
         while True:
             request = urllib.request.Request(url, data=body, method=method, headers=headers)  # noqa: S310
             try:
-                with urllib.request.urlopen(request, timeout=self._timeout_seconds) as response:  # noqa: S310
+                with self._opener.open(request, timeout=self._timeout_seconds) as response:
                     return json.load(response)
             except urllib.error.HTTPError as response:
                 error = _to_error(response)
@@ -99,13 +114,15 @@ class HuislyClient:
                     raise error from None
                 seconds = retry_after_seconds(response.headers.get("Retry-After"))
                 wait = seconds if seconds is not None else 2**attempt
-                self._sleep(min(wait, self._max_wait_seconds))
+                if wait > self._max_wait_seconds:
+                    raise error from None
+                self._sleep(wait)
                 attempt += 1
 
 
 def retry_after_seconds(header: str | None) -> int | None:
     """`Retry-After` in seconds, or None. The API sends whole seconds."""
-    if header is None or not header.strip().isdigit():
+    if header is None or not header.isascii() or not header.strip().isdigit():
         return None
     return int(header)
 

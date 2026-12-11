@@ -1,9 +1,21 @@
-# The default rules, minus the test secrets below. Each is public or made up, never a real key.
+# Scan Huisly credentials in addition to the default rules.
 [extend]
 useDefault = true
 
+[[rules]]
+id = "huisly-api-key"
+description = "Huisly Data API key"
+regex = '''\b(?:huis|vos)_live_[A-Za-z0-9]{43}\b'''
+keywords = ["huis_live_", "vos_live_"]
+
+[[rules]]
+id = "standard-webhooks-secret"
+description = "Standard Webhooks signing secret"
+regex = '''\bwhsec_[A-Za-z0-9+/]{20,}={0,2}'''
+keywords = ["whsec_"]
+
 [[allowlists]]
-description = "Webhook test values: the Standard Webhooks test vector and two invented secrets"
+description = "Public Standard Webhooks test vector and synthetic fixtures"
 regexes = [
   '''^whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw$''',
   '''^whsec_dGhlIG9sZCBzZWNyZXQgb2YgdGhpcyBlbmRwb2ludA==$''',

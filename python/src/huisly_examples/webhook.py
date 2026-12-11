@@ -10,12 +10,12 @@ Reference: https://docs.huisly.nl/#description/webhooks
 from __future__ import annotations
 
 import base64
-import binascii
 import hashlib
 import hmac
 import json
 import time
-from typing import Any, Protocol, TypedDict
+from datetime import datetime
+from typing import Any, Protocol, TypedDict, cast
 
 SECRET_PREFIX = "whsec_"  # noqa: S105 (a prefix, not a secret)
 TOLERANCE_SECONDS = 5 * 60
@@ -39,9 +39,17 @@ class WebhookEvent(TypedDict):
 
 
 def secret_key(secret: str) -> bytes:
+    error_message = f'A webhook secret must be "{SECRET_PREFIX}" followed by non-empty base64'
     if not secret.startswith(SECRET_PREFIX):
-        raise ValueError(f'A webhook secret starts with "{SECRET_PREFIX}"')
-    return base64.b64decode(secret.removeprefix(SECRET_PREFIX))
+        raise ValueError(error_message)
+    encoded = secret.removeprefix(SECRET_PREFIX)
+    try:
+        key = base64.b64decode(encoded, validate=True)
+    except ValueError:
+        raise ValueError(error_message) from None
+    if not key or base64.b64encode(key).decode() != encoded:
+        raise ValueError(error_message)
+    return key
 
 
 def sign(secret: str, webhook_id: str, timestamp: str, raw_body: bytes) -> str:
@@ -67,7 +75,9 @@ def verify_webhook(
     if not webhook_id or not timestamp or not signatures:
         raise WebhookVerificationError("Missing webhook-id, webhook-timestamp or webhook-signature")
     current = time.time() if now is None else now
-    if not timestamp.isdigit() or abs(current - int(timestamp)) > TOLERANCE_SECONDS:
+    if not timestamp.isascii() or not timestamp.isdigit():
+        raise WebhookVerificationError("Timestamp must be ASCII digits")
+    if abs(current - float(timestamp)) > TOLERANCE_SECONDS:
         raise WebhookVerificationError("Timestamp is not within 5 minutes of now")
 
     expected = sign(secret, webhook_id, timestamp, raw_body).encode()
@@ -78,9 +88,24 @@ def verify_webhook(
         raise WebhookVerificationError("No signature matches")
 
     try:
-        event: WebhookEvent = json.loads(raw_body)
-    except (ValueError, binascii.Error) as error:
-        raise WebhookVerificationError("Body is not JSON") from error
-    if event.get("id") != webhook_id:
+        event = json.loads(raw_body)
+    except ValueError:
+        raise WebhookVerificationError("Body is not JSON") from None
+    if not isinstance(event, dict) or event.get("id") != webhook_id:
         raise WebhookVerificationError("Body id does not match webhook-id")
-    return event
+    event_type = event.get("type")
+    event_at = event.get("timestamp")
+    data = event.get("data")
+    if (
+        not isinstance(event_type, str)
+        or not isinstance(event_at, str)
+        or not isinstance(data, dict)
+    ):
+        raise WebhookVerificationError("Body is missing webhook event fields")
+    try:
+        at = datetime.fromisoformat(event_at)
+    except ValueError:
+        raise WebhookVerificationError("Body timestamp is invalid") from None
+    if at.tzinfo is None:
+        raise WebhookVerificationError("Body timestamp must include a time zone")
+    return cast(WebhookEvent, event)

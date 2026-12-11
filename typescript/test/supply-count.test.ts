@@ -73,7 +73,7 @@ describe("supply count", () => {
 				{
 					listingType: "for-rent",
 					municipality: { slug: "a", displayName: "Bergen (NH.)" },
-					district: { slug: "b", displayName: '=HYPERLINK("x"), "quoted"' },
+					district: { slug: "＝district", displayName: '=HYPERLINK("x"), "quoted"' },
 					listings: 2,
 					properties: 1,
 				},
@@ -83,7 +83,7 @@ describe("supply count", () => {
 		assert.equal(
 			csv,
 			"counted_on,listing_type,municipality_slug,municipality,district_slug,district,listings,properties\r\n" +
-				'2026-12-07,for-rent,a,Bergen (NH.),b,"\'=HYPERLINK(""x""), ""quoted""",2,1\r\n',
+				'2026-12-07,for-rent,a,Bergen (NH.),\'＝district,"\'=HYPERLINK(""x""), ""quoted""",2,1\r\n',
 		);
 	});
 });

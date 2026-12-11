@@ -33,6 +33,24 @@ def test_gives_up_after_max_retries(mock_api: MockApi) -> None:
     assert len(mock_api.requests) == 2
 
 
+def test_stops_when_retry_after_exceeds_the_wait_budget(mock_api: MockApi) -> None:
+    mock_api.replies.append(Reply(fixture("error-rate-limited"), 429, {"Retry-After": "60"}))
+    waits: list[float] = []
+    with pytest.raises(HuislyApiError) as raised:
+        mock_api.client(sleep=waits.append).get("/data/v1/balance")
+    assert (raised.value.status, raised.value.code) == (429, "rate_limited")
+    assert waits == []
+    assert len(mock_api.requests) == 1
+
+
+def test_does_not_follow_redirects(mock_api: MockApi) -> None:
+    mock_api.replies.append(Reply("", 302, {"Location": "/elsewhere"}))
+    with pytest.raises(HuislyApiError) as raised:
+        mock_api.client().get("/data/v1/balance")
+    assert raised.value.status == 302
+    assert len(mock_api.requests) == 1
+
+
 def test_does_not_retry_a_402(mock_api: MockApi) -> None:
     mock_api.replies.append(
         Reply(fixture("error-insufficient-credits"), 402, {"X-Request-Id": "req_1"})

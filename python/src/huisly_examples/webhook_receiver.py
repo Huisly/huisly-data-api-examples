@@ -27,7 +27,12 @@ from collections.abc import Callable
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from huisly_examples.webhook import WebhookEvent, WebhookVerificationError, verify_webhook
+from huisly_examples.webhook import (
+    WebhookEvent,
+    WebhookVerificationError,
+    secret_key,
+    verify_webhook,
+)
 
 MAX_BODY_BYTES = 1024 * 1024
 log = logging.getLogger("huisly.webhooks")
@@ -73,6 +78,7 @@ class WebhookServer(ThreadingHTTPServer):
         on_event: EventHandler,
         ledger: EventLedger | None = None,
     ) -> None:
+        secret_key(secret)
         super().__init__(address, _Handler)
         self.secret = secret
         self.ledger = ledger or EventLedger()
@@ -94,14 +100,32 @@ class WebhookServer(ThreadingHTTPServer):
 
 class _Handler(BaseHTTPRequestHandler):
     server: WebhookServer
+    timeout = 10
 
     def do_POST(self) -> None:
-        length = int(self.headers.get("Content-Length") or 0)
+        content_length = self.headers.get("Content-Length", "")
+        if (
+            "Transfer-Encoding" in self.headers
+            or len(self.headers.get_all("Content-Length", [])) != 1
+            or not content_length.isascii()
+            or not content_length.isdigit()
+        ):
+            self._reply(400)
+            return
+        try:
+            length = int(content_length)
+        except ValueError:
+            self._reply(413)
+            return
         if length > MAX_BODY_BYTES:
             self._reply(413)
             return
         try:
-            event = verify_webhook(self.server.secret, self.headers, self.rfile.read(length))
+            raw_body = self.rfile.read(length)
+            if len(raw_body) != length:
+                self._reply(400)
+                return
+            event = verify_webhook(self.server.secret, self.headers, raw_body)
         except WebhookVerificationError:
             self._reply(400)
             return

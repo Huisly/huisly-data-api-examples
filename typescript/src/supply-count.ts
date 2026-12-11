@@ -153,7 +153,8 @@ export function toCsv(rows: readonly SupplyRow[], countedOn: string): string {
 
 /** RFC 4180 quoting, and a leading quote mark against formula injection in spreadsheets. */
 function csvField(value: string): string {
-	const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+	const first = value.slice(0, 1).normalize("NFKC");
+	const safe = /^[=+\-@\t\r\n]/.test(first) ? `'${value}` : value;
 	return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
@@ -171,7 +172,8 @@ async function main(): Promise<void> {
 	if (
 		positionals.length === 0 ||
 		(listingType !== "for-rent" && listingType !== "for-sale") ||
-		!(maxPages >= 1)
+		!Number.isSafeInteger(maxPages) ||
+		maxPages < 1
 	) {
 		console.error(
 			"Usage: node src/supply-count.ts <municipality>... [--type for-rent|for-sale] [--max-pages 40] [--out file.csv]",

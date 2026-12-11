@@ -15,7 +15,7 @@
  * second instance does not handle an event twice.
  */
 import { createServer, type IncomingMessage, type Server } from "node:http";
-import { verifyWebhook, type WebhookEvent, WebhookVerificationError } from "./webhook.ts";
+import { secretKey, verifyWebhook, type WebhookEvent, WebhookVerificationError } from "./webhook.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -56,7 +56,7 @@ function listingIdOf(event: WebhookEvent): string | undefined {
 async function readBody(request: IncomingMessage): Promise<Buffer> {
 	const chunks: Buffer[] = [];
 	let size = 0;
-	for await (const chunk of request as AsyncIterable<Buffer>) {
+	for await (const chunk of request.iterator({ destroyOnReturn: false }) as AsyncIterable<Buffer>) {
 		size += chunk.length;
 		if (size > MAX_BODY_BYTES) throw new RangeError("Body too large");
 		chunks.push(chunk);
@@ -69,6 +69,7 @@ export function createWebhookServer(
 	onEvent: EventHandler,
 	ledger = new EventLedger(),
 ): Server {
+	secretKey(secret);
 	return createServer(async (request, response) => {
 		if (request.method !== "POST") {
 			response.writeHead(405, { Allow: "POST" }).end();
@@ -78,11 +79,14 @@ export function createWebhookServer(
 		try {
 			event = verifyWebhook(secret, request.headers, await readBody(request));
 		} catch (error) {
-			const status = error instanceof RangeError ? 413 : 400;
-			if (!(error instanceof WebhookVerificationError || error instanceof RangeError)) {
+			if (error instanceof RangeError) {
+				response.writeHead(413, { Connection: "close" }).end();
+				return;
+			}
+			if (!(error instanceof WebhookVerificationError)) {
 				console.error("Unreadable webhook request:", error);
 			}
-			response.writeHead(status).end();
+			response.writeHead(400).end();
 			return;
 		}
 		// Acknowledge first: anything but a 2xx within 15 seconds is retried.

@@ -39,6 +39,23 @@ describe("client", () => {
 		assert.equal(api.requests.length, 2);
 	});
 
+	it("stops when Retry-After exceeds the wait budget", async () => {
+		await using api = await mockApi([
+			{ status: 429, body: fixture("error-rate-limited"), headers: { "Retry-After": "60" } },
+		]);
+		const client = createClient({ apiKey: "k", baseUrl: api.baseUrl, wait: async () => assert.fail() });
+		await assert.rejects(client.get("/data/v1/balance"), { status: 429, code: "rate_limited" });
+		assert.equal(api.requests.length, 1);
+	});
+
+	it("does not send an API key to a redirect destination", async () => {
+		await using destination = await mockApi([]);
+		await using api = await mockApi([{ status: 302, headers: { Location: destination.baseUrl }, body: "" }]);
+		const client = createClient({ apiKey: "k", baseUrl: api.baseUrl });
+		await assert.rejects(client.get("/data/v1/balance"), { status: 302 });
+		assert.equal(destination.requests.length, 0);
+	});
+
 	it("does not retry a 402", async () => {
 		await using api = await mockApi([
 			{ status: 402, body: fixture("error-insufficient-credits"), headers: { "X-Request-Id": "req_1" } },

@@ -31,6 +31,12 @@ def test_accepts_a_signed_request() -> None:
     assert verify_webhook(SECRET, headers(), BODY, NOW)["type"] == "listing.created"
 
 
+@pytest.mark.parametrize("suffix", ["", "?"])
+def test_rejects_an_empty_or_malformed_signing_key(suffix: str) -> None:
+    with pytest.raises(ValueError, match="non-empty base64"):
+        verify_webhook(f"whsec_{suffix}", headers(), BODY, NOW)
+
+
 def test_accepts_the_second_signature_during_rotation() -> None:
     old = sign("whsec_dGhlIG9sZCBzZWNyZXQgb2YgdGhpcyBlbmRwb2ludA==", ID, TIMESTAMP, BODY)
     both = f"{old} {sign(SECRET, ID, TIMESTAMP, BODY)}"
@@ -67,3 +73,9 @@ def test_rejects_a_body_whose_id_is_not_the_webhook_id() -> None:
     other = BODY.replace(ID.encode(), b"00000000-0000-4000-8000-000000000000")
     with pytest.raises(WebhookVerificationError, match="does not match"):
         verify_webhook(SECRET, headers(sign(SECRET, ID, TIMESTAMP, other)), other, NOW)
+
+
+def test_rejects_signed_json_missing_event_fields() -> None:
+    incomplete = json.dumps({"id": ID}).encode()
+    with pytest.raises(WebhookVerificationError, match="missing webhook event fields"):
+        verify_webhook(SECRET, headers(sign(SECRET, ID, TIMESTAMP, incomplete)), incomplete, NOW)

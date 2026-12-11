@@ -26,6 +26,12 @@ describe("webhook signatures", () => {
 		assert.equal(event.type, "listing.created");
 	});
 
+	it("rejects an empty or malformed signing key", () => {
+		for (const suffix of ["", "?"]) {
+			assert.throws(() => verifyWebhook(`whsec_${suffix}`, headers(), body, now), /non-empty base64/);
+		}
+	});
+
 	it("reads a Headers object as well as node's header record", () => {
 		assert.equal(verifyWebhook(secret, new Headers(headers()), body, now).id, id);
 	});
@@ -64,5 +70,11 @@ describe("webhook signatures", () => {
 		const other = body.replace(id, "00000000-0000-4000-8000-000000000000");
 		const h = headers(sign(secret, id, timestamp, other));
 		assert.throws(() => verifyWebhook(secret, h, other, now), /does not match/);
+	});
+
+	it("rejects signed JSON missing event fields", () => {
+		const incomplete = JSON.stringify({ id });
+		const h = headers(sign(secret, id, timestamp, incomplete));
+		assert.throws(() => verifyWebhook(secret, h, incomplete, now), /missing webhook event fields/);
 	});
 });

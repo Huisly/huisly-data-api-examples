@@ -68,6 +68,7 @@ export function createClient(options: ClientOptions): HuislyClient {
 			const response = await doFetch(`${baseUrl}${path}`, {
 				...init,
 				method,
+				redirect: "manual",
 				headers: {
 					"X-API-Key": options.apiKey,
 					Accept: "application/json",
@@ -84,7 +85,8 @@ export function createClient(options: ClientOptions): HuislyClient {
 				throw error;
 			}
 			const seconds = retryAfterSeconds(response.headers.get("retry-after")) ?? 2 ** attempt;
-			await wait(Math.min(seconds, maxWaitSeconds) * 1000);
+			if (seconds > maxWaitSeconds) throw error;
+			await wait(seconds * 1000);
 		}
 	}
 

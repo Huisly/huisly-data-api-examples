@@ -62,12 +62,13 @@ def test_writes_rfc_4180_csv_and_defuses_formulas() -> None:
     row = SupplyRow(
         "for-rent",
         PlaceReference(slug="a", displayName="Bergen (NH.)"),
-        PlaceReference(slug="b", displayName='=HYPERLINK("x"), "quoted"'),
+        PlaceReference(slug="\uff1ddistrict", displayName='=HYPERLINK("x"), "quoted"'),
         2,
         1,
     )
     assert to_csv([row], "2026-12-07") == (
         "counted_on,listing_type,municipality_slug,municipality,district_slug,district,"
         "listings,properties\r\n"
-        '2026-12-07,for-rent,a,Bergen (NH.),b,"\'=HYPERLINK(""x""), ""quoted""",2,1\r\n'
+        "2026-12-07,for-rent,a,Bergen (NH.),'\uff1ddistrict,"
+        '"\'=HYPERLINK(""x""), ""quoted""",2,1\r\n'
     )

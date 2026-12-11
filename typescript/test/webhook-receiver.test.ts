@@ -58,6 +58,13 @@ describe("webhook receiver", () => {
 		assert.equal(r.handled.length, 0);
 	});
 
+	it("returns 413 for a body larger than one MiB", async () => {
+		await using r = await receiver();
+		const response = await fetch(r.url, { method: "POST", body: Buffer.alloc(1024 * 1024 + 1) });
+		assert.equal(response.status, 413);
+		assert.equal(r.handled.length, 0);
+	});
+
 	it("skips an event older than one already handled for the same listing", async () => {
 		await using r = await receiver();
 		await r.deliver(event("00000000-0000-4000-8000-000000000002", "2026-11-15T10:30:00.000Z"));

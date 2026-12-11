@@ -34,10 +34,12 @@ function header(headers: HeaderSource, name: string): string | undefined {
 }
 
 export function secretKey(secret: string): Buffer {
-	if (!secret.startsWith(SECRET_PREFIX)) {
-		throw new Error(`A webhook secret starts with "${SECRET_PREFIX}"`);
+	const encoded = secret.slice(SECRET_PREFIX.length);
+	const key = Buffer.from(encoded, "base64");
+	if (!secret.startsWith(SECRET_PREFIX) || key.length === 0 || key.toString("base64") !== encoded) {
+		throw new Error(`A webhook secret must be "${SECRET_PREFIX}" followed by non-empty base64`);
 	}
-	return Buffer.from(secret.slice(SECRET_PREFIX.length), "base64");
+	return key;
 }
 
 /** `v1,<base64>` for this id, timestamp and body. Exported for tests and local senders. */
@@ -80,9 +82,25 @@ export function verifyWebhook(
 		throw new WebhookVerificationError("No signature matches");
 	}
 
-	const event = JSON.parse(rawBody.toString()) as WebhookEvent;
-	if (event.id !== id) {
+	let event: Partial<WebhookEvent> | null;
+	try {
+		event = JSON.parse(rawBody.toString());
+	} catch {
+		throw new WebhookVerificationError("Body is not JSON");
+	}
+	if (event?.id !== id) {
 		throw new WebhookVerificationError("Body id does not match webhook-id");
 	}
-	return event;
+	if (
+		typeof event.type !== "string" ||
+		typeof event.timestamp !== "string" ||
+		!/(?:Z|[+-]\d{2}:\d{2})$/i.test(event.timestamp) ||
+		!Number.isFinite(Date.parse(event.timestamp)) ||
+		typeof event.data !== "object" ||
+		event.data === null ||
+		Array.isArray(event.data)
+	) {
+		throw new WebhookVerificationError("Body is missing webhook event fields");
+	}
+	return event as WebhookEvent;
 }

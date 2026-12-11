@@ -21,6 +21,7 @@ import argparse
 import csv
 import io
 import sys
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -136,9 +137,9 @@ def to_csv(rows: Sequence[SupplyRow], counted_on: str) -> str:
             [
                 counted_on,
                 row.listing_type,
-                row.municipality["slug"],
+                _defuse(row.municipality["slug"]),
                 _defuse(row.municipality["displayName"]),
-                row.district["slug"],
+                _defuse(row.district["slug"]),
                 _defuse(row.district["displayName"]),
                 row.listings,
                 row.properties,
@@ -148,8 +149,11 @@ def to_csv(rows: Sequence[SupplyRow], counted_on: str) -> str:
 
 
 def _defuse(value: str) -> str:
-    """A leading quote mark keeps a spreadsheet from reading a name as a formula."""
-    return f"'{value}" if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+    """A leading quote mark keeps a spreadsheet from reading a cell as a formula."""
+    first = unicodedata.normalize("NFKC", value[:1])
+    if first.startswith(("=", "+", "-", "@", "\t", "\r", "\n")):
+        return f"'{value}"
+    return value
 
 
 def main(argv: list[str] | None = None) -> int:
