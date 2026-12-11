@@ -16,4 +16,8 @@ Before you open a pull request:
 (cd python && uv sync --locked && uv run ruff format --check . ../fixtures && uv run ruff check . ../fixtures && uv run mypy && uv run pytest)
 ```
 
+Releases: add the version's section to [CHANGELOG.md](CHANGELOG.md), then push a tag such as
+`v0.2.0` on that commit. The [release workflow](.github/workflows/release.yml) publishes the
+GitHub release with that section as its notes.
+
 By contributing you agree that your contribution is licensed under the [MIT license](LICENSE).
