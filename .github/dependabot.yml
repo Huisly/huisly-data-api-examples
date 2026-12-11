@@ -13,6 +13,10 @@ updates:
     directory: /typescript
     schedule:
       interval: weekly
+    ignore:
+      # The examples target Node 24 (.node-version): keep its types on 24.x.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     cooldown:
       default-days: 7
     groups:
