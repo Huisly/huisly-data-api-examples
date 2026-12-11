@@ -1,0 +1,429 @@
+{
+  "slug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+  "bagVerblijfsobjectId": "0363019999999999",
+  "bagNummeraanduidingId": "0363200000999999",
+  "bagPandIds": [
+    "0363100012345678"
+  ],
+  "houseNumber": "999",
+  "houseLetter": null,
+  "houseNumberAddition": "2",
+  "postalCode": "1015CC",
+  "location": {
+    "municipality": {
+      "slug": "amsterdam-gsxxzjaz98rj",
+      "displayName": "Amsterdam"
+    },
+    "locality": {
+      "slug": "amsterdam-c7sh2t",
+      "displayName": "Amsterdam"
+    },
+    "district": {
+      "slug": "grachtengordel-west-mavt2wcj84gj",
+      "displayName": "Grachtengordel-West"
+    },
+    "neighborhood": {
+      "slug": "langestraat-e-o-jtvr6xz675kh",
+      "displayName": "Langestraat e.o."
+    },
+    "postalCode": {
+      "slug": "1015-cc-7j7dqke625ht",
+      "displayName": "1015 CC"
+    },
+    "publicSpace": {
+      "slug": "keizersgracht-9z4dabpr",
+      "displayName": "Keizersgracht"
+    }
+  },
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      4.886431,
+      52.376893
+    ]
+  },
+  "livingAreaM2": 92,
+  "constructionYear": 1932,
+  "parcels": [
+    {
+      "cadastralId": "60000670000",
+      "areaM2": 215,
+      "designation": null
+    }
+  ],
+  "building": {
+    "footprintAreaM2": 187.42,
+    "unitCount": 4
+  },
+  "registeredEnergyLabel": {
+    "energyClass": "b",
+    "registeredOn": "2024-09-12",
+    "validUntil": "2034-09-12",
+    "buildingClass": "residential",
+    "buildingType": "apartment",
+    "buildingSubtype": "intermediate-middle-floor",
+    "calculationType": "nta-8800",
+    "calculated": {
+      "energyDemand": 112.38,
+      "primaryFossilEnergy": 149.32,
+      "renewableShare": 21.4,
+      "energyIndex": null,
+      "thermalZoneArea": 86.5
+    },
+    "attribution": {
+      "provider": "ep-online",
+      "publisher": "Rijksdienst voor Ondernemend Nederland (RVO), EP-Online",
+      "license": "EP-Online terms of use",
+      "licenseUrl": "https://apikey.ep-online.nl/Home/TermsOfUse"
+    }
+  },
+  "wozValues": [
+    {
+      "referenceDate": "2024-01-01",
+      "value": 552000
+    },
+    {
+      "referenceDate": "2025-01-01",
+      "value": 585000
+    },
+    {
+      "referenceDate": "2023-01-01",
+      "value": 531000
+    }
+  ],
+  "images": [
+    {
+      "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
+    }
+  ],
+  "activeListings": {
+    "forSale": {
+      "id": "0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10",
+      "listingType": "for-sale",
+      "propertyType": "apartment",
+      "priceCents": "42500000",
+      "statedPriceCents": null,
+      "priceBasis": null,
+      "livingAreaM2": 92,
+      "bedrooms": 2,
+      "rooms": 3,
+      "constructionYear": 1932,
+      "registeredConstructionYear": 1931,
+      "energyLabel": "c",
+      "furnishingStatus": null,
+      "hasApplicationFee": false,
+      "state": "available",
+      "stateSince": "2026-11-08T16:04:46.864Z",
+      "statusLabel": "Beschikbaar",
+      "listedAt": "2026-11-08T16:04:46.864Z",
+      "location": {
+        "municipality": {
+          "slug": "amsterdam-gsxxzjaz98rj",
+          "displayName": "Amsterdam"
+        },
+        "locality": {
+          "slug": "amsterdam-c7sh2t",
+          "displayName": "Amsterdam"
+        },
+        "district": {
+          "slug": "grachtengordel-west-mavt2wcj84gj",
+          "displayName": "Grachtengordel-West"
+        },
+        "neighborhood": {
+          "slug": "langestraat-e-o-jtvr6xz675kh",
+          "displayName": "Langestraat e.o."
+        },
+        "postalCode": {
+          "slug": "1015-cc-7j7dqke625ht",
+          "displayName": "1015 CC"
+        },
+        "publicSpace": {
+          "slug": "keizersgracht-9z4dabpr",
+          "displayName": "Keizersgracht"
+        }
+      },
+      "houseNumber": "999",
+      "houseLetter": null,
+      "houseNumberAddition": "2",
+      "propertySlug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+      "images": [
+        {
+          "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
+        },
+        {
+          "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-2.webp"
+        }
+      ],
+      "description": "Ruim appartement op de tweede verdieping, met uitzicht op de gracht.",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4.886431,
+          52.376893
+        ]
+      },
+      "sources": [
+        {
+          "providerName": "ankersmit",
+          "url": "https://www.example.com/koop/amsterdam/appartement-keizersgracht-999-2/",
+          "priceCents": "42500000",
+          "listedAt": "2026-11-06T09:12:30.000Z"
+        }
+      ],
+      "registeredEnergyLabel": {
+        "energyClass": "b",
+        "registeredOn": "2024-09-12",
+        "validUntil": "2034-09-12",
+        "buildingClass": "residential",
+        "buildingType": "apartment",
+        "buildingSubtype": "intermediate-middle-floor",
+        "calculationType": "nta-8800",
+        "calculated": {
+          "energyDemand": 112.38,
+          "primaryFossilEnergy": 149.32,
+          "renewableShare": 21.4,
+          "energyIndex": null,
+          "thermalZoneArea": 86.5
+        },
+        "attribution": {
+          "provider": "ep-online",
+          "publisher": "Rijksdienst voor Ondernemend Nederland (RVO), EP-Online",
+          "license": "EP-Online terms of use",
+          "licenseUrl": "https://apikey.ep-online.nl/Home/TermsOfUse"
+        }
+      },
+      "agencies": [
+        {
+          "slug": "makelaar-de-vries",
+          "name": "Makelaar De Vries",
+          "claimed": true
+        }
+      ]
+    },
+    "forRent": null
+  },
+  "listingHistory": [
+    {
+      "id": "0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10",
+      "listingType": "for-sale",
+      "listedAt": "2026-11-08T16:04:46.864Z",
+      "closedAt": null,
+      "priceCents": "42500000",
+      "sources": [
+        {
+          "providerName": "ankersmit",
+          "url": "https://www.example.com/koop/amsterdam/appartement-keizersgracht-999-2/",
+          "priceCents": "42500000",
+          "listedAt": "2026-11-06T09:12:30.000Z",
+          "closedAt": null
+        }
+      ]
+    },
+    {
+      "id": "5d2b9f60-7c1a-4a3e-8f4b-1e6c0a9d2b37",
+      "listingType": "for-sale",
+      "listedAt": "2024-03-02T10:30:00.000Z",
+      "closedAt": "2024-05-14T00:00:00.000Z",
+      "priceCents": "39500000",
+      "sources": [
+        {
+          "providerName": "ankersmit",
+          "url": "https://www.example.com/koop/amsterdam/appartement-keizersgracht-999-2-2024/",
+          "priceCents": "39500000",
+          "listedAt": "2024-03-02T10:30:00.000Z",
+          "closedAt": "2024-05-14T00:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  "groundLease": {
+    "status": "erfpacht",
+    "registers": [
+      {
+        "source": "amsterdam",
+        "status": "erfpacht",
+        "issuers": [
+          {
+            "type": "municipality",
+            "name": "Amsterdam"
+          }
+        ],
+        "registerLabel": "Gemeentelijk eigendom belast met erfpacht",
+        "scope": "all_registered_ground_leases",
+        "dataset": {
+          "title": "Erfpachtuitgevers (BRK)",
+          "url": "https://api.data.amsterdam.nl/v1/docs/datasets/benkagg.html"
+        },
+        "sourceDate": "2026-11-12",
+        "stale": false,
+        "indicative": false,
+        "caveat": null,
+        "attribution": {
+          "publisher": "Gemeente Amsterdam (Basisregistratie Kadaster, BRK)",
+          "citation": "Gemeente Amsterdam, Basisregistratie Kadaster (BRK), open data, kaartlaag erfpachtuitgevers",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        }
+      }
+    ],
+    "coverage": {
+      "municipalityCode": "GM0363",
+      "municipalityName": "Amsterdam",
+      "covered": true,
+      "registers": [
+        "amsterdam"
+      ]
+    },
+    "listing": {
+      "source": "listing",
+      "claimedBy": "seller",
+      "status": "ground_lease_bought_off",
+      "annualCanonEur": null,
+      "boughtOffUntilYear": 2068,
+      "quote": "Erfpacht is afgekocht tot 2068.",
+      "readAt": "2026-11-15",
+      "listingOpen": true
+    }
+  },
+  "foundationRisk": {
+    "scope": "postal_code_area",
+    "postalCode": "1015CC",
+    "level": "elevated",
+    "areaKind": "vulnerable_soil",
+    "pre1970Band": {
+      "fromPercent": 80,
+      "toPercent": 100
+    },
+    "pre1970Share": 91.3,
+    "buildingCount": 46,
+    "pre1970Count": 42,
+    "smallSample": false,
+    "soilRegion": {
+      "code": "lv",
+      "name": "Laagveengebied",
+      "sharePercent": 100
+    },
+    "dataYear": 2019,
+    "attribution": {
+      "publisher": "Kenniscentrum Aanpak Funderingsproblematiek (KCAF)",
+      "citation": "KCAF, Indicatieve aandachtsgebieden funderingsproblematiek (Funderingsrisicokaart), via PDOK",
+      "license": "Public Domain Mark 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/deed.nl",
+      "datasetTitle": "Indicatieve aandachtsgebieden funderingsproblematiek",
+      "datasetUrl": "https://www.funderingsrisicokaart.nl/"
+    }
+  },
+  "climate": {
+    "flood": {
+      "scenarios": [
+        {
+          "key": "large",
+          "returnPeriodYears": 10,
+          "depthCm": 0
+        },
+        {
+          "key": "medium",
+          "returnPeriodYears": 100,
+          "depthCm": 0
+        },
+        {
+          "key": "small",
+          "returnPeriodYears": 1000,
+          "depthCm": 0
+        },
+        {
+          "key": "verySmall",
+          "returnPeriodYears": 10000,
+          "depthCm": 42
+        },
+        {
+          "key": "extremelySmall",
+          "returnPeriodYears": 100000,
+          "depthCm": 118
+        }
+      ],
+      "modelDate": "2024-07-01",
+      "attribution": {
+        "publisher": "Klimaateffectatlas, with the national flood scenario maps of Rijkswaterstaat (LIWO)",
+        "citation": "Klimaateffectatlas, 2026",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "sourceUrl": "https://www.klimaateffectatlas.nl/nl/overstromingsdiepte"
+      }
+    },
+    "heat": null
+  },
+  "heatTransition": null,
+  "building3d": {
+    "bagPandId": "0363100012345678",
+    "releaseDate": "2025-09-03",
+    "pointCloudYear": 2023,
+    "groundLevelNapM": 0.4,
+    "roof": {
+      "type": "slanted",
+      "medianNapM": 13.1,
+      "p70NapM": 13.9,
+      "maxNapM": 14.7,
+      "minNapM": 10.2,
+      "flatAreaM2": 12.5,
+      "slopedAreaM2": 96.8
+    },
+    "heightAboveGroundM": 14.3,
+    "volumeM3": 1680,
+    "volumeLevelOfDetail": "2.2",
+    "estimatedFloors": 4,
+    "attribution": {
+      "publisher": "3D BAG (TU Delft, 3DGI)",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "text": "3D BAG by tudelft3d and 3DGI, CC BY 4.0"
+    }
+  },
+  "noise": null,
+  "airQuality": null,
+  "protectedAreas": {
+    "method": "public-label-point-covered-by-polygon",
+    "sourceDate": "2026-06-01T00:00:00Z",
+    "importedAt": "2026-11-20T03:00:00.000Z",
+    "items": [
+      {
+        "sourceId": "rce.beschermdgezicht.1",
+        "kind": "townscape",
+        "name": "Amsterdam - Binnen de Singelgracht",
+        "citationUrl": null,
+        "designationDate": "1999-12-16",
+        "featureVersion": null
+      }
+    ],
+    "truncated": false,
+    "attribution": {
+      "publisher": "Rijksdienst voor het Cultureel Erfgoed, via PDOK",
+      "dataset": "Beschermde gebieden cultuurhistorie (INSPIRE geharmoniseerd)",
+      "sourceUrl": "https://www.pdok.nl/introductie/-/article/beschermde-gebieden-cultuurhistorie-inspire-geharmoniseerd-",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "transformation": "Huisly computes public label-point membership in the published polygons."
+    }
+  },
+  "monument": {
+    "monuments": [
+      {
+        "number": "3451",
+        "kind": "built",
+        "registeredOn": "1970-03-26",
+        "registerUrl": "https://monumentenregister.cultureelerfgoed.nl/monumenten/3451"
+      }
+    ],
+    "truncated": false,
+    "count": 1,
+    "sourceDate": "2026-11-20",
+    "attribution": {
+      "publisher": "Rijksdienst voor het Cultureel Erfgoed (RCE)",
+      "citation": "Bron: Rijksdienst voor het Cultureel Erfgoed, Rijksmonumentenregister",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    }
+  },
+  "housingCosts": null,
+  "dataHidden": false
+}

@@ -1,0 +1,125 @@
+"""Rebuild the fixtures from the examples in spec/huisly-data-api.json.
+
+Every fixture is a response or webhook body the API documents, or a documented
+example with fields changed to cover a case the examples lack (no energy label,
+listings in several districts, a second page). Both test suites validate each
+fixture against its schema in the spec, so an edit that breaks the contract
+fails the tests.
+
+Run from the repository root: python3 fixtures/build.py
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent
+SPEC = json.loads((ROOT.parent / "spec" / "huisly-data-api.json").read_text())
+SCHEMAS: dict[str, Any] = SPEC["components"]["schemas"]
+
+# fixture name -> schema name, written to index.json for the tests.
+INDEX: dict[str, str] = {}
+
+
+def example(schema: str, index: int = 0) -> Any:
+    return copy.deepcopy(SCHEMAS[schema]["examples"][index])
+
+
+def write(name: str, schema: str, body: Any) -> None:
+    INDEX[name] = schema
+    (ROOT / f"{name}.json").write_text(json.dumps(body, indent=2, ensure_ascii=False) + "\n")
+
+
+def place(slug: str, name: str) -> dict[str, str]:
+    return {"slug": slug, "displayName": name}
+
+
+def listing(listing_id: str, property_slug: str | None, district: dict[str, str] | None) -> Any:
+    item = example("SearchListingsResponse")["data"][0]
+    item["id"] = listing_id
+    item["propertySlug"] = property_slug
+    item["location"]["district"] = district
+    if district is None:
+        item["location"]["neighborhood"] = None
+    return item
+
+
+def main() -> None:
+    write("places-search", "SearchPlacesResponse", example("SearchPlacesResponse"))
+
+    found = example("Property")
+    write("property", "Property", found)
+
+    bare = copy.deepcopy(found)
+    bare["registeredEnergyLabel"] = None
+    bare["wozValues"] = []
+    write("property-without-label-or-woz", "Property", bare)
+
+    several = copy.deepcopy(found)
+    several["wozValues"] = [
+        {"referenceDate": "2024-01-01", "value": 552000},
+        {"referenceDate": "2025-01-01", "value": 585000},
+        {"referenceDate": "2023-01-01", "value": 531000},
+    ]
+    write("property-several-woz", "Property", several)
+
+    write("error-ambiguous-address", "AmbiguousAddressError", example("AmbiguousAddressError"))
+    write(
+        "error-unknown-address",
+        "LookupPropertyBadRequestError",
+        example("LookupPropertyBadRequestError", 2),
+    )
+    write(
+        "error-insufficient-credits",
+        "InsufficientCreditsError",
+        example("InsufficientCreditsError"),
+    )
+    write("error-invalid-api-key", "InvalidApiKeyError", example("InvalidApiKeyError"))
+    write("error-rate-limited", "RateLimitedError", example("RateLimitedError"))
+    write("error-server", "ServerError", example("ServerError"))
+
+    west = place("grachtengordel-west-mavt2wcj84gj", "Grachtengordel-West")
+    jordaan = place("jordaan-p3ft6w2aqj8v", "Jordaan")
+    page = example("SearchListingsResponse")
+    page["data"] = [
+        listing(
+            "0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10",
+            "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+            west,
+        ),
+        listing(
+            "1c8d8b9f-5a4f-4b62-8b4a-3a2e4a6d7b21", "amsterdam-keizersgracht-997-k8d3m2p9x4qy", west
+        ),
+        listing(
+            "2d9e9c0a-6b5a-4c73-9c5b-4b3f5b7e8c32",
+            "amsterdam-elandsgracht-12-k8d3m2p9x4qx",
+            jordaan,
+        ),
+    ]
+    page["pagination"] = {"nextCursor": "eyJsaXN0ZWRBdCI6IjIwMjYtMTEtMDgifQ", "limit": 3}
+    write("listings-page-1", "SearchListingsResponse", page)
+
+    last = example("SearchListingsResponse")
+    last["data"] = [
+        # The same home as the first listing of page 1, listed twice (by two agencies).
+        listing(
+            "3e0f0d1b-7c6b-4d84-8d6c-5c4a6c8f9d43",
+            "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+            west,
+        ),
+        listing("4f1a1e2c-8d7c-4e95-9e7d-6d5b7d9a0e54", None, None),
+    ]
+    last["pagination"] = {"nextCursor": None, "limit": 3}
+    write("listings-page-2", "SearchListingsResponse", last)
+
+    write("webhook-listing-created", "ListingCreatedEvent", example("ListingCreatedEvent"))
+    write("webhook-ping", "WebhookPingEvent", example("WebhookPingEvent"))
+
+    (ROOT / "index.json").write_text(json.dumps(INDEX, indent=2, sort_keys=True) + "\n")
+
+
+if __name__ == "__main__":
+    main()

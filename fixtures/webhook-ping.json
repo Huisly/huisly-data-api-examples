@@ -1,0 +1,8 @@
+{
+  "id": "3f6d8a52-91c4-4b0e-8f1a-5d2c7e9b4a10",
+  "type": "webhook.ping",
+  "timestamp": "2026-11-15T10:21:08.412Z",
+  "data": {
+    "endpointId": "c1a9d5b2-6e47-4f38-9a0d-7b3e2f8c1d65"
+  }
+}

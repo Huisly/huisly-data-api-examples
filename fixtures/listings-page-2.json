@@ -1,0 +1,208 @@
+{
+  "data": [
+    {
+      "id": "3e0f0d1b-7c6b-4d84-8d6c-5c4a6c8f9d43",
+      "listingType": "for-sale",
+      "propertyType": "apartment",
+      "priceCents": "42500000",
+      "statedPriceCents": null,
+      "priceBasis": null,
+      "livingAreaM2": 92,
+      "bedrooms": 2,
+      "rooms": 3,
+      "constructionYear": 1932,
+      "registeredConstructionYear": 1931,
+      "energyLabel": "c",
+      "furnishingStatus": null,
+      "hasApplicationFee": false,
+      "state": "available",
+      "stateSince": "2026-11-08T16:04:46.864Z",
+      "statusLabel": "Beschikbaar",
+      "listedAt": "2026-11-08T16:04:46.864Z",
+      "location": {
+        "municipality": {
+          "slug": "amsterdam-gsxxzjaz98rj",
+          "displayName": "Amsterdam"
+        },
+        "locality": {
+          "slug": "amsterdam-c7sh2t",
+          "displayName": "Amsterdam"
+        },
+        "district": {
+          "slug": "grachtengordel-west-mavt2wcj84gj",
+          "displayName": "Grachtengordel-West"
+        },
+        "neighborhood": {
+          "slug": "langestraat-e-o-jtvr6xz675kh",
+          "displayName": "Langestraat e.o."
+        },
+        "postalCode": {
+          "slug": "1015-cc-7j7dqke625ht",
+          "displayName": "1015 CC"
+        },
+        "publicSpace": {
+          "slug": "keizersgracht-9z4dabpr",
+          "displayName": "Keizersgracht"
+        }
+      },
+      "houseNumber": "999",
+      "houseLetter": null,
+      "houseNumberAddition": "2",
+      "propertySlug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+      "images": [
+        {
+          "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
+        },
+        {
+          "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-2.webp"
+        }
+      ],
+      "description": "Ruim appartement op de tweede verdieping, met uitzicht op de gracht.",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4.886431,
+          52.376893
+        ]
+      },
+      "sources": [
+        {
+          "providerName": "ankersmit",
+          "url": "https://www.example.com/koop/amsterdam/appartement-keizersgracht-999-2/",
+          "priceCents": "42500000",
+          "listedAt": "2026-11-06T09:12:30.000Z"
+        }
+      ],
+      "registeredEnergyLabel": {
+        "energyClass": "b",
+        "registeredOn": "2024-09-12",
+        "validUntil": "2034-09-12",
+        "buildingClass": "residential",
+        "buildingType": "apartment",
+        "buildingSubtype": "intermediate-middle-floor",
+        "calculationType": "nta-8800",
+        "calculated": {
+          "energyDemand": 112.38,
+          "primaryFossilEnergy": 149.32,
+          "renewableShare": 21.4,
+          "energyIndex": null,
+          "thermalZoneArea": 86.5
+        },
+        "attribution": {
+          "provider": "ep-online",
+          "publisher": "Rijksdienst voor Ondernemend Nederland (RVO), EP-Online",
+          "license": "EP-Online terms of use",
+          "licenseUrl": "https://apikey.ep-online.nl/Home/TermsOfUse"
+        }
+      },
+      "agencies": [
+        {
+          "slug": "makelaar-de-vries",
+          "name": "Makelaar De Vries",
+          "claimed": true
+        }
+      ]
+    },
+    {
+      "id": "4f1a1e2c-8d7c-4e95-9e7d-6d5b7d9a0e54",
+      "listingType": "for-sale",
+      "propertyType": "apartment",
+      "priceCents": "42500000",
+      "statedPriceCents": null,
+      "priceBasis": null,
+      "livingAreaM2": 92,
+      "bedrooms": 2,
+      "rooms": 3,
+      "constructionYear": 1932,
+      "registeredConstructionYear": 1931,
+      "energyLabel": "c",
+      "furnishingStatus": null,
+      "hasApplicationFee": false,
+      "state": "available",
+      "stateSince": "2026-11-08T16:04:46.864Z",
+      "statusLabel": "Beschikbaar",
+      "listedAt": "2026-11-08T16:04:46.864Z",
+      "location": {
+        "municipality": {
+          "slug": "amsterdam-gsxxzjaz98rj",
+          "displayName": "Amsterdam"
+        },
+        "locality": {
+          "slug": "amsterdam-c7sh2t",
+          "displayName": "Amsterdam"
+        },
+        "district": null,
+        "neighborhood": null,
+        "postalCode": {
+          "slug": "1015-cc-7j7dqke625ht",
+          "displayName": "1015 CC"
+        },
+        "publicSpace": {
+          "slug": "keizersgracht-9z4dabpr",
+          "displayName": "Keizersgracht"
+        }
+      },
+      "houseNumber": "999",
+      "houseLetter": null,
+      "houseNumberAddition": "2",
+      "propertySlug": null,
+      "images": [
+        {
+          "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
+        },
+        {
+          "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-2.webp"
+        }
+      ],
+      "description": "Ruim appartement op de tweede verdieping, met uitzicht op de gracht.",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4.886431,
+          52.376893
+        ]
+      },
+      "sources": [
+        {
+          "providerName": "ankersmit",
+          "url": "https://www.example.com/koop/amsterdam/appartement-keizersgracht-999-2/",
+          "priceCents": "42500000",
+          "listedAt": "2026-11-06T09:12:30.000Z"
+        }
+      ],
+      "registeredEnergyLabel": {
+        "energyClass": "b",
+        "registeredOn": "2024-09-12",
+        "validUntil": "2034-09-12",
+        "buildingClass": "residential",
+        "buildingType": "apartment",
+        "buildingSubtype": "intermediate-middle-floor",
+        "calculationType": "nta-8800",
+        "calculated": {
+          "energyDemand": 112.38,
+          "primaryFossilEnergy": 149.32,
+          "renewableShare": 21.4,
+          "energyIndex": null,
+          "thermalZoneArea": 86.5
+        },
+        "attribution": {
+          "provider": "ep-online",
+          "publisher": "Rijksdienst voor Ondernemend Nederland (RVO), EP-Online",
+          "license": "EP-Online terms of use",
+          "licenseUrl": "https://apikey.ep-online.nl/Home/TermsOfUse"
+        }
+      },
+      "agencies": [
+        {
+          "slug": "makelaar-de-vries",
+          "name": "Makelaar De Vries",
+          "claimed": true
+        }
+      ]
+    }
+  ],
+  "pagination": {
+    "nextCursor": null,
+    "limit": 3
+  }
+}

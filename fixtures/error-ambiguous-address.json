@@ -1,0 +1,25 @@
+{
+  "error": {
+    "code": "ambiguous_address",
+    "message": "Several properties have this address. `details.candidates` lists them: send a `houseLetter` and `houseNumberAddition`, or a `slug`.",
+    "details": {
+      "candidates": [
+        {
+          "houseLetter": null,
+          "houseNumberAddition": "1",
+          "propertySlug": "amsterdam-stolwijkstraat-49-1-b7k2m9q4x8zp"
+        },
+        {
+          "houseLetter": null,
+          "houseNumberAddition": "2",
+          "propertySlug": "amsterdam-stolwijkstraat-49-2-c3n8p2r6y1wd"
+        },
+        {
+          "houseLetter": null,
+          "houseNumberAddition": "H",
+          "propertySlug": "amsterdam-stolwijkstraat-49-h-k8d3m2p9x4qz"
+        }
+      ]
+    }
+  }
+}

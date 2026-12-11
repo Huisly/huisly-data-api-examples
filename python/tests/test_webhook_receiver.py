@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import json
+import threading
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+
+from huisly_examples.webhook import WebhookEvent, sign
+from huisly_examples.webhook_receiver import WebhookServer
+from tests.conftest import fixture
+
+SECRET = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
+
+
+class Receiver:
+    def __init__(self) -> None:
+        self.handled: list[WebhookEvent] = []
+        self.server = WebhookServer(("127.0.0.1", 0), SECRET, self.handled.append)
+        self.url = f"http://127.0.0.1:{self.server.server_port}/"
+
+    def deliver(self, event: dict[str, Any], signature: str | None = None) -> int:
+        body = json.dumps(event).encode()
+        timestamp = str(int(time.time()))
+        request = urllib.request.Request(  # noqa: S310
+            self.url,
+            data=body,
+            method="POST",
+            headers={
+                "content-type": "application/json",
+                "webhook-id": event["id"],
+                "webhook-timestamp": timestamp,
+                "webhook-signature": signature or sign(SECRET, event["id"], timestamp, body),
+            },
+        )
+        try:
+            with urllib.request.urlopen(request) as response:  # noqa: S310
+                status: int = response.status
+        except urllib.error.HTTPError as error:
+            status = error.code
+        self.server.events.join()  # wait until the worker has handled what was queued
+        return status
+
+
+@pytest.fixture
+def receiver() -> Iterator[Receiver]:
+    r = Receiver()
+    threading.Thread(target=r.server.serve_forever, args=(0.01,), daemon=True).start()
+    yield r
+    r.server.shutdown()
+    r.server.server_close()
+
+
+def event(event_id: str, timestamp: str) -> dict[str, Any]:
+    return {**fixture("webhook-listing-created"), "id": event_id, "timestamp": timestamp}
+
+
+def test_acknowledges_and_handles_a_repeat_once(receiver: Receiver) -> None:
+    created = fixture("webhook-listing-created")
+    assert receiver.deliver(created) == 204
+    assert receiver.deliver(created) == 204
+    assert len(receiver.handled) == 1
+
+
+def test_refuses_a_bad_signature(receiver: Receiver) -> None:
+    assert receiver.deliver(fixture("webhook-ping"), "v1,AAAA") == 400
+    assert receiver.handled == []
+
+
+def test_skips_an_older_event_of_the_same_listing(receiver: Receiver) -> None:
+    receiver.deliver(event("00000000-0000-4000-8000-000000000002", "2026-11-15T10:30:00.000Z"))
+    receiver.deliver(event("00000000-0000-4000-8000-000000000001", "2026-11-15T10:20:00.000Z"))
+    assert [e["timestamp"] for e in receiver.handled] == ["2026-11-15T10:30:00.000Z"]
+
+
+def test_answers_405_to_anything_but_post(receiver: Receiver) -> None:
+    with pytest.raises(urllib.error.HTTPError) as raised:
+        urllib.request.urlopen(receiver.url)  # noqa: S310
+    assert raised.value.code == 405

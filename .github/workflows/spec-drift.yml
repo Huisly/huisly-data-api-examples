@@ -1,0 +1,40 @@
+# Weekly: compare spec/huisly-data-api.json with the published spec, and run both test suites
+# against the published one. A failure means the examples or fixtures need an update; the job
+# never commits anything.
+name: Spec drift
+
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  drift:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Fetch the published spec
+        run: |
+          curl -fsSL https://docs.huisly.nl/openapi/huisly-data-api.json -o published.json
+          if ! cmp -s published.json spec/huisly-data-api.json; then
+            echo "::warning::The published spec differs from spec/huisly-data-api.json"
+          fi
+          mv published.json spec/huisly-data-api.json
+      - name: Fixtures still build and validate
+        run: python3 fixtures/build.py
+      - name: TypeScript tests
+        working-directory: typescript
+        run: npm ci --ignore-scripts && npm test
+      - name: Python tests
+        working-directory: python
+        run: uv sync --locked && uv run pytest

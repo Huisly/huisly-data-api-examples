@@ -1,0 +1,28 @@
+{
+	"name": "huisly-data-api-examples",
+	"private": true,
+	"type": "module",
+	"description": "Runnable TypeScript examples for the Huisly Data API",
+	"license": "MIT",
+	"engines": {
+		"node": ">=24"
+	},
+	"scripts": {
+		"address-check": "node src/address-check.ts",
+		"supply-count": "node src/supply-count.ts",
+		"webhook-receiver": "node src/webhook-receiver.ts",
+		"smoke": "node test/live-smoke.ts",
+		"lint": "biome ci .",
+		"format": "biome check --write .",
+		"typecheck": "tsc",
+		"test": "node --test 'test/**/*.test.ts'",
+		"check": "npm run lint && npm run typecheck && npm test"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.10",
+		"@types/node": "24.19.5",
+		"ajv": "8.20.0",
+		"ajv-formats": "3.0.1",
+		"typescript": "7.0.2"
+	}
+}

@@ -1,0 +1,16 @@
+{
+  "error-ambiguous-address": "AmbiguousAddressError",
+  "error-insufficient-credits": "InsufficientCreditsError",
+  "error-invalid-api-key": "InvalidApiKeyError",
+  "error-rate-limited": "RateLimitedError",
+  "error-server": "ServerError",
+  "error-unknown-address": "LookupPropertyBadRequestError",
+  "listings-page-1": "SearchListingsResponse",
+  "listings-page-2": "SearchListingsResponse",
+  "places-search": "SearchPlacesResponse",
+  "property": "Property",
+  "property-several-woz": "Property",
+  "property-without-label-or-woz": "Property",
+  "webhook-listing-created": "ListingCreatedEvent",
+  "webhook-ping": "WebhookPingEvent"
+}

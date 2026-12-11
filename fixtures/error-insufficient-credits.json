@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "insufficient_credits",
+    "message": "The organization does not have enough credits for this request"
+  }
+}

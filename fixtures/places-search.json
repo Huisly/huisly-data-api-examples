@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "type": "locality",
+      "slug": "amsterdam-c7sh2t",
+      "displayName": "Amsterdam",
+      "parent": null
+    },
+    {
+      "type": "municipality",
+      "slug": "amsterdam-gsxxzjaz98rj",
+      "displayName": "Amsterdam",
+      "parent": null
+    },
+    {
+      "type": "district",
+      "slug": "grachtengordel-west-mavt2wcj84gj",
+      "displayName": "Grachtengordel-West",
+      "parent": {
+        "type": "municipality",
+        "slug": "amsterdam-gsxxzjaz98rj",
+        "displayName": "Amsterdam"
+      }
+    }
+  ]
+}

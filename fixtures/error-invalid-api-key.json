@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "invalid_api_key",
+    "message": "The request has no valid API key; send one in the `X-API-Key` header"
+  }
+}
