@@ -3,6 +3,7 @@ name = "huisly-data-api-examples"
 version = "0.1.0"
 description = "Runnable Python examples for the Huisly Data API"
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = []
 
