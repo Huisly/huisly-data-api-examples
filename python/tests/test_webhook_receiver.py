@@ -96,10 +96,14 @@ def test_skips_an_older_event_of_the_same_listing(receiver: Receiver) -> None:
     assert [e["timestamp"] for e in receiver.handled] == ["2026-11-15T10:30:00.000Z"]
 
 
-def test_answers_500_when_the_event_cannot_be_stored(receiver: Receiver) -> None:
+def test_answers_500_when_the_event_cannot_be_stored(
+    receiver: Receiver, caplog: pytest.LogCaptureFixture
+) -> None:
     receiver.inbox.close()  # the database is gone: the event cannot be stored durably
-    assert receiver.deliver(fixture("webhook-listing-created")) == 500
+    created = fixture("webhook-listing-created")
+    assert receiver.deliver(created) == 500
     assert receiver.handled == []
+    assert [r.getMessage() for r in caplog.records] == [f"Could not store {created['id']}"]
 
 
 def test_answers_405_to_anything_but_post(receiver: Receiver) -> None:

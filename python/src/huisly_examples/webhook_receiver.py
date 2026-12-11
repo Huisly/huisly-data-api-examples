@@ -30,7 +30,7 @@ from huisly_examples.webhook import (
     secret_key,
     verify_webhook,
 )
-from huisly_examples.webhook_inbox import EventHandler, WebhookInbox
+from huisly_examples.webhook_inbox import EventHandler, WebhookInbox, printable
 
 MAX_BODY_BYTES = 1024 * 1024
 RETRY_INTERVAL_SECONDS = 5
@@ -113,7 +113,7 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             self.server.inbox.add(event)
         except Exception:
-            log.exception("Could not store %s", event["id"])
+            log.exception("Could not store %s", printable(event["id"]))
             self._reply(500)
             return
         # Stored durably (or already stored): now acknowledge, then process on the worker.
@@ -141,16 +141,16 @@ def log_event(event: WebhookEvent, newest: bool) -> None:
     if event["type"].startswith("listing."):
         log.info(
             "%s %s %s state=%s%s",
-            event["timestamp"],
-            event["type"],
-            listing.get("id"),
-            listing.get("state"),
+            printable(event["timestamp"]),
+            printable(event["type"]),
+            printable(listing.get("id")),
+            printable(listing.get("state")),
             "" if newest else " (older than stored state, skipped)",
         )
     elif event["type"] == "webhook.ping":
-        log.info("%s ping received; the endpoint works", event["timestamp"])
+        log.info("%s ping received; the endpoint works", printable(event["timestamp"]))
     else:  # credits.low, credits.exhausted and any type added later
-        log.info("%s %s", event["timestamp"], event["type"])
+        log.info("%s %s", printable(event["timestamp"]), printable(event["type"]))
 
 
 def main() -> int:

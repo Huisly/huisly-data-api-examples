@@ -21,6 +21,9 @@ from typing import Any
 
 from huisly_examples.webhook import WebhookEvent
 
+# The longest value from an event that a log line shows.
+MAX_LOGGED_LENGTH = 120
+
 # Huisly retries a failed delivery for about 3 days with the same id, so ids are kept 4 days.
 RETENTION_SECONDS = 4 * 24 * 60 * 60
 # An event whose handler keeps failing is left in the inbox, marked, after this many tries.
@@ -114,7 +117,9 @@ class WebhookInbox:
                     self._db.execute(
                         "UPDATE inbox SET attempts = attempts + 1 WHERE id = ?", (event["id"],)
                     )
-                log.exception("Handling %s %s failed", event["type"], event["id"])
+                log.exception(
+                    "Handling %s %s failed", printable(event["type"]), printable(event["id"])
+                )
         return done
 
     def prune(self, now: float | None = None) -> int:
@@ -168,3 +173,14 @@ class WebhookInbox:
                 self._db.execute("ROLLBACK")
                 raise
             self._db.execute("COMMIT")
+
+
+def printable(value: object) -> str:
+    """A value from an event, safe in a log line.
+
+    Line breaks and other control characters are escaped, so a crafted value cannot start a fake
+    log line or send terminal escape codes. The value is cut at MAX_LOGGED_LENGTH characters
+    before escaping.
+    """
+    text = str(value)[:MAX_LOGGED_LENGTH].replace("\r", "\\r").replace("\n", "\\n")
+    return "".join(c if c.isprintable() else f"\\x{ord(c):02x}" for c in text)

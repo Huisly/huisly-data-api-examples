@@ -85,7 +85,7 @@ export class WebhookInbox {
 				done++;
 			} catch (error) {
 				this.#db.prepare("UPDATE inbox SET attempts = attempts + 1 WHERE id = ?").run(event.id);
-				console.error(`Handling ${event.type} ${event.id} failed:`, error);
+				console.error(`Handling ${printable(event.type)} ${printable(event.id)} failed:`, error);
 			}
 		}
 		return done;
@@ -144,4 +144,25 @@ export class WebhookInbox {
 			throw error;
 		}
 	}
+}
+
+/** The longest value from an event that a log line shows. */
+export const MAX_LOGGED_LENGTH = 120;
+
+/**
+ * A value from an event, safe in a log line. Line breaks and other control characters are escaped,
+ * so a crafted value cannot start a fake log line or send terminal escape codes. The value is cut at
+ * MAX_LOGGED_LENGTH characters before escaping.
+ */
+export function printable(value: unknown): string {
+	return (
+		// Cut by code point, as Python does, so a character is never split.
+		Array.from(String(value))
+			.slice(0, MAX_LOGGED_LENGTH)
+			.join("")
+			.replace(/\r/g, "\\r")
+			.replace(/\n/g, "\\n")
+			// Like Python's str.isprintable: control, format and separator characters, except the space.
+			.replace(/(?! )[\p{C}\p{Z}]/gu, (c) => `\\x${(c.codePointAt(0) ?? 0).toString(16).padStart(2, "0")}`)
+	);
 }

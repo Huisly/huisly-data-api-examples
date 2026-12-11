@@ -4,7 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { WebhookEvent } from "../src/webhook.ts";
-import { MAX_ATTEMPTS, RETENTION_MS, WebhookInbox } from "../src/webhook-inbox.ts";
+import {
+	MAX_ATTEMPTS,
+	MAX_LOGGED_LENGTH,
+	printable,
+	RETENTION_MS,
+	WebhookInbox,
+} from "../src/webhook-inbox.ts";
 import { fixture } from "./helpers.ts";
 
 const dbPath = () => join(mkdtempSync(join(tmpdir(), "inbox-")), "webhooks.sqlite");
@@ -92,5 +98,19 @@ describe("webhook inbox", () => {
 		assert.equal(inbox.prune(t0 + RETENTION_MS - 1), 0);
 		assert.equal(inbox.prune(t0 + RETENTION_MS + 1), 1);
 		inbox.close();
+	});
+});
+
+describe("printable", () => {
+	it("escapes line breaks and control characters", () => {
+		const forged = "evt_1\r\n2026-11-15 listing.created FAKE\x1b[31m\u2028";
+		assert.equal(printable(forged), "evt_1\\r\\n2026-11-15 listing.created FAKE\\x1b[31m\\x2028");
+		assert.equal(printable("Hoofdstraat 1, Den Haag"), "Hoofdstraat 1, Den Haag");
+	});
+
+	it("caps the length", () => {
+		assert.equal(printable("x".repeat(1000)).length, MAX_LOGGED_LENGTH);
+		const nearlyFull = "x".repeat(MAX_LOGGED_LENGTH - 1);
+		assert.equal(printable(`${nearlyFull}🏠🏠`), `${nearlyFull}🏠`);
 	});
 });

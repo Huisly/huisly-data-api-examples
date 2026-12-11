@@ -16,7 +16,7 @@
  */
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { secretKey, verifyWebhook, type WebhookEvent, WebhookVerificationError } from "./webhook.ts";
-import { type EventHandler, WebhookInbox } from "./webhook-inbox.ts";
+import { type EventHandler, printable, WebhookInbox } from "./webhook-inbox.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const RETRY_INTERVAL_MS = 5_000;
@@ -77,7 +77,7 @@ export function createWebhookServer(secret: string, inbox: WebhookInbox, onEvent
 		try {
 			inbox.add(event);
 		} catch (error) {
-			console.error(`Could not store ${event.id}:`, error);
+			console.error(`Could not store ${printable(event.id)}:`, error);
 			response.writeHead(500).end();
 			return;
 		}
@@ -101,15 +101,15 @@ function logEvent(event: WebhookEvent, newest: boolean): void {
 		case "listing.state_changed":
 		case "listing.price_changed":
 			console.log(
-				`${event.timestamp} ${event.type} ${listing?.id ?? "?"} state=${listing?.state ?? "?"}${newest ? "" : " (older than stored state, skipped)"}`,
+				`${printable(event.timestamp)} ${event.type} ${printable(listing?.id ?? "?")} state=${printable(listing?.state ?? "?")}${newest ? "" : " (older than stored state, skipped)"}`,
 			);
 			break;
 		case "webhook.ping":
-			console.log(`${event.timestamp} ping received; the endpoint works`);
+			console.log(`${printable(event.timestamp)} ping received; the endpoint works`);
 			break;
 		default:
 			// credits.low, credits.exhausted and any type added later.
-			console.log(`${event.timestamp} ${event.type}`);
+			console.log(`${printable(event.timestamp)} ${printable(event.type)}`);
 	}
 }
 

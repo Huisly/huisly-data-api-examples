@@ -6,7 +6,13 @@ from typing import Any
 import pytest
 
 from huisly_examples.webhook import WebhookEvent
-from huisly_examples.webhook_inbox import MAX_ATTEMPTS, RETENTION_SECONDS, WebhookInbox
+from huisly_examples.webhook_inbox import (
+    MAX_ATTEMPTS,
+    MAX_LOGGED_LENGTH,
+    RETENTION_SECONDS,
+    WebhookInbox,
+    printable,
+)
 from tests.conftest import fixture
 
 LISTING_ID = "0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10"
@@ -91,3 +97,14 @@ def test_prunes_processed_ids_only_after_the_retention() -> None:
     assert inbox.prune(now=t0 + RETENTION_SECONDS - 1) == 0
     assert inbox.prune(now=t0 + RETENTION_SECONDS + 1) == 1
     inbox.close()
+
+
+def test_printable_escapes_line_breaks_and_control_characters() -> None:
+    forged = "evt_1\r\n2026-11-15 listing.created FAKE\x1b[31m\u2028"
+    assert printable(forged) == "evt_1\\r\\n2026-11-15 listing.created FAKE\\x1b[31m\\x2028"
+    assert printable("Hoofdstraat 1, Den Haag") == "Hoofdstraat 1, Den Haag"
+    assert printable(None) == "None"
+
+
+def test_printable_caps_the_length() -> None:
+    assert len(printable("x" * 1000)) == MAX_LOGGED_LENGTH
