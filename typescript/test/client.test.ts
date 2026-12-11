@@ -10,6 +10,7 @@ describe("client", () => {
 		const result = await client.get<{ data: unknown[] }>("/data/v1/places/search", { q: "Amsterdam" });
 		assert.equal(result.data.length, 3);
 		assert.equal(api.requests[0]?.headers["x-api-key"], "huis_live_test");
+		assert.match(api.requests[0]?.headers["user-agent"] ?? "", /^huisly-data-api-examples\//);
 		assert.equal(api.requests[0]?.url.searchParams.get("q"), "Amsterdam");
 	});
 

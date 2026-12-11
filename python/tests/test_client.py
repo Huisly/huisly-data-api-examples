@@ -11,6 +11,8 @@ def test_sends_the_api_key_and_returns_the_body(mock_api: MockApi) -> None:
     result = mock_api.client().get("/data/v1/places/search", {"q": "Amsterdam", "skip": None})
     assert len(result["data"]) == 3
     assert mock_api.requests[0].headers["x-api-key"] == "huis_live_test"
+    # urllib's default User-Agent is refused at the API's edge (403, Cloudflare 1010).
+    assert mock_api.requests[0].headers["user-agent"].startswith("huisly-data-api-examples/")
     assert mock_api.requests[0].query == {"q": "Amsterdam"}
 
 

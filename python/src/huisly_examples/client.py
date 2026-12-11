@@ -18,6 +18,9 @@ from http.client import HTTPMessage
 from typing import IO, Any
 
 DEFAULT_BASE_URL = "https://api.huisly.nl"
+# Name your client. The API's edge refuses urllib's default User-Agent (`Python-urllib/3.x`)
+# with a 403, so a request without one never reaches the API.
+USER_AGENT = "huisly-data-api-examples/0.1 (python)"
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -98,7 +101,11 @@ class HuislyClient:
         return self._request("POST", f"{self._base_url}{path}", json.dumps(body).encode())
 
     def _request(self, method: str, url: str, body: bytes | None) -> Any:
-        headers = {"X-API-Key": self._api_key, "Accept": "application/json"}
+        headers = {
+            "X-API-Key": self._api_key,
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        }
         if body is not None:
             headers["Content-Type"] = "application/json"
         attempt = 0

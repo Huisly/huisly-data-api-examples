@@ -6,6 +6,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 export const DEFAULT_BASE_URL = "https://api.huisly.nl";
+/** Name your client: it helps Huisly support find your requests. */
+export const USER_AGENT = "huisly-data-api-examples/0.1 (node)";
 
 /** An error response: `{ "error": { "code", "message", "details"? } }`. Branch on `code`. */
 export class HuislyApiError extends Error {
@@ -72,6 +74,7 @@ export function createClient(options: ClientOptions): HuislyClient {
 				headers: {
 					"X-API-Key": options.apiKey,
 					Accept: "application/json",
+					"User-Agent": USER_AGENT,
 					...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
 				},
 				signal: AbortSignal.timeout(30_000),
