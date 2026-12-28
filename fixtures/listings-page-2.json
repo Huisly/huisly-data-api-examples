@@ -19,6 +19,7 @@
       "stateSince": "2026-11-08T16:04:46.864Z",
       "statusLabel": "Beschikbaar",
       "listedAt": "2026-11-08T16:04:46.864Z",
+      "lastSeenOnOffer": "2026-12-22",
       "location": {
         "municipality": {
           "slug": "amsterdam-gsxxzjaz98rj",
@@ -49,6 +50,7 @@
       "houseLetter": null,
       "houseNumberAddition": "2",
       "propertySlug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+      "bagVerblijfsobjectId": "0363010000758545",
       "images": [
         {
           "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
@@ -122,6 +124,7 @@
       "stateSince": "2026-11-08T16:04:46.864Z",
       "statusLabel": "Beschikbaar",
       "listedAt": "2026-11-08T16:04:46.864Z",
+      "lastSeenOnOffer": "2026-12-22",
       "location": {
         "municipality": {
           "slug": "amsterdam-gsxxzjaz98rj",
@@ -146,6 +149,7 @@
       "houseLetter": null,
       "houseNumberAddition": "2",
       "propertySlug": null,
+      "bagVerblijfsobjectId": "0363010000758545",
       "images": [
         {
           "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"

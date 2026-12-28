@@ -35,10 +35,24 @@ export interface ListingSearch {
 	listingType: ListingType;
 	places: { type: "municipality"; slug: string }[];
 	limit: number;
-	filters?: { propertyTypes?: PropertyType[]; minPriceCents?: string; maxPriceCents?: string };
+	include?: "descriptions";
+	listedWithinDays?: number;
+	filters?: {
+		onlyAuctions?: boolean;
+		excludeAuctions?: boolean;
+		excludeShortStay?: boolean;
+		propertyTypes?: PropertyType[];
+		minPriceCents?: string;
+		maxPriceCents?: string;
+	};
 }
 
 export interface SearchOptions {
+	descriptions?: boolean;
+	onlyAuctions?: boolean;
+	excludeAuctions?: boolean;
+	excludeShortStay?: boolean;
+	listedWithinDays?: number;
 	propertyTypes?: readonly PropertyType[];
 	/** Whole euros; the monthly rent for rentals. */
 	minPriceEur?: number;
@@ -63,6 +77,9 @@ export function buildSearch(
 	options: SearchOptions = {},
 ): ListingSearch {
 	const filters: NonNullable<ListingSearch["filters"]> = {};
+	if (options.onlyAuctions) filters.onlyAuctions = true;
+	if (options.excludeAuctions) filters.excludeAuctions = true;
+	if (options.excludeShortStay) filters.excludeShortStay = true;
 	if (options.propertyTypes?.length) filters.propertyTypes = [...new Set(options.propertyTypes)];
 	if (options.minPriceEur !== undefined) filters.minPriceCents = String(BigInt(options.minPriceEur) * 100n);
 	if (options.maxPriceEur !== undefined) filters.maxPriceCents = String(BigInt(options.maxPriceEur) * 100n);
@@ -70,6 +87,8 @@ export function buildSearch(
 		listingType,
 		places: [{ type: "municipality", slug: municipality.slug }],
 		limit: PAGE_SIZE,
+		...(options.descriptions ? { include: "descriptions" as const } : {}),
+		...(options.listedWithinDays === undefined ? {} : { listedWithinDays: options.listedWithinDays }),
 		...(Object.keys(filters).length > 0 ? { filters } : {}),
 	};
 }
@@ -202,6 +221,11 @@ async function main(): Promise<void> {
 			"property-type": { type: "string", multiple: true, default: [] },
 			"min-price": { type: "string" },
 			"max-price": { type: "string" },
+			descriptions: { type: "boolean" },
+			"only-auctions": { type: "boolean" },
+			"exclude-auctions": { type: "boolean" },
+			"exclude-short-stay": { type: "boolean" },
+			"listed-within-days": { type: "string" },
 			"max-pages": { type: "string", default: "5" },
 			pause: { type: "string", default: "1" },
 			out: { type: "string", default: "listings" },
@@ -242,9 +266,17 @@ async function main(): Promise<void> {
 		return usageError(`--out: no directory ${outDir}`);
 	}
 
+	const days = values["listed-within-days"] === undefined ? undefined : Number(values["listed-within-days"]);
+	if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 365))
+		return usageError("--listed-within-days must be 1 to 365.");
 	const client = clientFromEnv();
 	const municipality = await findMunicipality(client, name);
 	const search = buildSearch(municipality, listingType, {
+		descriptions: !!values.descriptions,
+		onlyAuctions: !!values["only-auctions"],
+		excludeAuctions: !!values["exclude-auctions"],
+		excludeShortStay: !!values["exclude-short-stay"],
+		...(days === undefined ? {} : { listedWithinDays: days }),
 		propertyTypes,
 		...(minPriceEur === undefined ? {} : { minPriceEur }),
 		...(maxPriceEur === undefined ? {} : { maxPriceEur }),

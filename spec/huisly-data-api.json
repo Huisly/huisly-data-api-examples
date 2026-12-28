@@ -3,7 +3,7 @@
   "info": {
     "title": "Huisly Data API",
     "version": "1",
-    "description": "Dutch housing data as JSON: open listings, properties and neighbourhood figures.\n\nBase URL: `https://api.huisly.nl`.\n## Quick start\n\n1. **Get an API key.** In the [console](https://www.huisly.nl/business), sign in (we email you a code), create an organization, claim the free trial credits on *Home* (or choose a plan under *Billing*), and create a key under *API keys*. The key is shown once.\n2. **Make your first call.** This one is free.\n\n```bash\ncurl \"https://api.huisly.nl/data/v1/places/search?q=Amsterdam\" \\\n  -H \"X-API-Key: YOUR_API_KEY\"\n```\n\n3. **Read the response** (shortened). Each place has a `type` and a `slug`, which name it in other calls.\n\n```json\n{\n  \"data\": [\n    {\n      \"type\": \"locality\",\n      \"slug\": \"amsterdam-c7sh2t\",\n      \"displayName\": \"Amsterdam\",\n      \"parent\": null\n    },\n    {\n      \"type\": \"municipality\",\n      \"slug\": \"amsterdam-gsxxzjaz98rj\",\n      \"displayName\": \"Amsterdam\",\n      \"parent\": null\n    }\n  ]\n}\n```\n\nThen search the listings for sale in the municipality (1 credit):\n\n```bash\ncurl \"https://api.huisly.nl/data/v1/listings/search\" \\\n  -H \"X-API-Key: YOUR_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"listingType\": \"for-sale\", \"places\": [{\"type\": \"municipality\", \"slug\": \"amsterdam-gsxxzjaz98rj\"}], \"limit\": 5}'\n```\n\nRunnable examples in TypeScript and Python (an address check and open listings per district as CSV, and a webhook receiver) are in the [examples repository](https://github.com/Huisly/huisly-data-api-examples).\n\n## Authentication\n\nSend your API key in the `X-API-Key` header of every request. Keys start with `huis_live_`. Keep them on your server.\n\n## Credits\n\n| Operation | Request | Cost |\n| --- | --- | --- |\n| Check the balance | `GET /data/v1/balance` | Free |\n| Find places | `GET /data/v1/places/search` | Free |\n| Find addresses | `GET /data/v1/addresses/search` | Free |\n| Search listings | `POST /data/v1/listings/search` | 1 credit |\n| Look up a property | `GET /data/v1/properties/lookup` | 2 credits |\n| Get place figures | `GET /data/v1/places/insights` | 2 credits |\n| Look up a sale estimate | `GET /data/v1/valuations/lookup` | 3 credits |\n\n- Only successful (2xx) requests are charged.\n- A plan adds its credits each paid month, and unused credits expire at the end of it. See the [pricing page](https://www.huisly.nl/data/pricing).\n- `GET /data/v1/balance` returns your balance. Usage and the request log are in the console. The balance can lag a moment and dip slightly below zero, which the next month's credits cover.\n\n## Rate limits\n\nEach API key has a limit per minute, free requests included. Past it, a request gets a 429 `rate_limited` with a `Retry-After` header: the seconds to wait. It costs nothing.\n\n## Pagination\n\nThe listing search pages: 20 listings by default, up to 50 with `limit`. Send `pagination.nextCursor` as `cursor`, with the same search, until it is `null`. Each page costs 1 credit.\n\n## Errors\n\nThe body is always `{ \"error\": { \"code\": \"...\", \"message\": \"...\" } }`. Branch on `code`, not `message`.\n\n| Status | Meaning | What to do |\n| --- | --- | --- |\n| 400 | Invalid request | Fix it. Each operation lists its codes. |\n| 401 | Missing, unknown or revoked key | Check the key. |\n| 402 | Not enough credits | Add credits. |\n| 404 | No such path or method | Check the URL. |\n| 409 | Several matches | Narrow the request. |\n| 429 | Too many requests | Wait for `Retry-After`. |\n| 5xx | Server error, or unavailable for now (503) | Try again later. It costs nothing. |\n\nAccepted requests have an `X-Request-Id` header. Quote it to support.\n\n## Data formats\n\n- Prices are euro cents in a string: `\"42500000\"` is €425,000. WOZ values and place figures in euros are numbers.\n- Areas are in square metres, timestamps are RFC 3339 in UTC.\n- `null` means unknown. A required field is never left out; an optional one is marked so in its schema.\n- Examples are sample data.\n\n## Data and licences\n\n- Property facts come from the BAG, the Kadaster and EP-Online (RVO). Listing text, images and prices come from the providers, named on each advertisement.\n- Place figures need credit: CBS, EP-Online (RVO), the Ministry of the Interior and Kingdom Relations (Leefbaarometer) and the police via CBS (crime). Show the response's `attribution` wherever you republish them. A registered energy label carries its own.\n\n## Webhooks\n\nBe told when a listing changes instead of polling the listing search. Add an HTTPS endpoint in the console, on port 443 or 8443 and a public host name, and Huisly sends it a `POST` with a JSON body for each event. Webhooks are for organizations with a paid Data API plan. An endpoint can limit its listing events by listing type, places and filters, as in the listing search.\n\n### Events\n\n- `listing.created`: a new listing\n- `listing.closed`: a listing closed\n- `listing.reopened`: a listing reopened\n- `listing.price_changed`: a listing's price changed\n- `listing.state_changed`: a listing's state changed\n- `credits.low`: credits are running low\n- `credits.exhausted`: credits are used up\n- `webhook.ping`: a test event\n\nEvery body has an `id`, a `type`, a `timestamp` (when it happened) and `data`. A listing event has `data.listing`: the listing as the listing search serves it, as it is when the delivery is queued. The account events have `data: { balance, lowMark }`. Ignore fields and event types you don't know.\n\n```json\n{\n  \"id\": \"3f6d8a52-91c4-4b0e-8f1a-5d2c7e9b4a10\",\n  \"type\": \"listing.price_changed\",\n  \"timestamp\": \"2026-11-15T10:21:08.412Z\",\n  \"data\": {\n    \"listing\": { \"id\": \"0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10\", \"priceCents\": \"42500000\", \"...\": \"the listing, as in the listing search\" },\n    \"previousPriceCents\": \"43500000\",\n    \"priceCents\": \"42500000\"\n  }\n}\n```\n\n### Pricing\n\n- Listing events cost 1 credit per started block of 10 events per organization, charged when the block starts. An event counts once, however many endpoints get it and however often it is retried, and it stays charged if it is never delivered.\n- Tests (`webhook.ping`) and account events (`credits.low`, `credits.exhausted`) are free.\n- Without credits, listing events wait up to 72 hours, then expire undelivered.\n- `credits.low` is sent when your balance falls below 10% of the paid plan's monthly credits, and `credits.exhausted` when it is below one credit. Each is sent again only after the balance has been back above the low mark.\n\n### Verifying the signature\n\nEvery request has the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`, as in [Standard Webhooks](https://www.standardwebhooks.com). Check the signature before you trust a request. The endpoint's secret (`whsec_` and base64) is shown once. The signature is the base64 HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>`, keyed with the bytes of the base64 after `whsec_`. Use the raw body, reject a timestamp more than 5 minutes from your clock, and accept the request if any signature matches: for 24 hours after you rotate a secret, the header has two.\n\n```javascript\nconst { createHmac, timingSafeEqual } = require(\"node:crypto\");\n\n// secret: \"whsec_...\". headers: the request's headers, lower case. rawBody: the body as received.\nfunction verifyWebhook(secret, headers, rawBody) {\n  const id = headers[\"webhook-id\"], timestamp = headers[\"webhook-timestamp\"];\n  if (!(Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300)) throw new Error(\"The timestamp is too far from now\");\n  const key = Buffer.from(secret.slice(\"whsec_\".length), \"base64\");\n  const expected = createHmac(\"sha256\", key).update(id + \".\" + timestamp + \".\").update(rawBody).digest();\n  const matches = (headers[\"webhook-signature\"] ?? \"\").split(\" \").some((candidate) => {\n    const [version, signature] = candidate.split(\",\");\n    const actual = Buffer.from(signature ?? \"\", \"base64\");\n    return version === \"v1\" && actual.length === expected.length && timingSafeEqual(actual, expected);\n  });\n  if (!matches) throw new Error(\"No signature matches\");\n  return JSON.parse(rawBody.toString());\n}\n```\n\nA complete receiver in TypeScript and Python, with tests against the Standard Webhooks test vector, is in the [examples repository](https://github.com/Huisly/huisly-data-api-examples).\n\n### Retries and idempotency\n\n- Reply with any 2xx status within 15 seconds, before slow work. The response body is not read.\n- Delivery is at least once and not in order. Dedupe on `webhook-id`, and keep the newest of two events of one listing by `timestamp`.\n- Anything else (another status, a timeout, a failed connection, a redirect) is tried again after 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, 10 hours, 14 hours, 20 hours, 24 hours, then given up, after about 3 days.\n- A 410 disables the endpoint and drops its queued events.\n\n## Compatibility and versions\n\n`/data/v1` is the only version, and it only grows. Ignore response fields you don't know, treat unknown enum values (error codes too) as unknown, and handle other status codes by class (4xx, 5xx). An unknown request field is a 400.\n\n### Changelog\n\n- **2026-12-11**: Each candidate of a `409 ambiguous_address` can carry `address` (street, house number, letter, addition, postal code and town), so you can show which home each one is. Optional: treat a candidate without it as before.\n- **2026-12-11**: Reading an address (the address search, and the property and valuation lookups by address) can answer `503 search_timeout` with a `Retry-After` header when it takes too long twice in a row, most often during a moment of heavy load. Try again after that many seconds; nothing is charged. The same case was a `500` before.\n- **2026-12-03**: A listing can include `priceWithUnknownPeriodCents`, the advertised amount in euro cents as a string when the advertisement gives a price without a known period. In this case `priceCents`, `statedPriceCents` and `priceBasis` are `null`. Other listings omit the new field.\n- **2026-11-26**: Two new nullable fields, always present: a listing has `statedPriceCents` and `priceBasis` (`per-month`, `per-year`, `per-m2-year`, `per-m2-month`, `per-room`, `fixed`, `per-m2`). They are set when the advertisement states its price on another basis than `priceCents` (for example EUR 57,000 per year, where `priceCents` stays the monthly amount), and `null` otherwise. `priceCents` is unchanged.\n- **2026-11-23**: Sale estimates cover far more homes: a new `method`, `comparables`, values a home without a usable WOZ value from the asking prices nearby, with its own measured range; a new `groundLease`, `ongoing`, marks a home valued as if its ongoing ground lease were bought off. A listing that is not a plain vacant sale no longer withholds the estimate: it is only not compared.\n- **2026-11-21**: Each sale estimate scenario carries its central estimate (`pointCents`) and a likely range (`likelyLowCents`, `likelyHighCents`), with `evidence.likelyCoverage`; a new `method`, `woz_comparables_and_ask`, also weighs the home's own asking price.\n- **2026-11-20**: A sale estimate costs 3 credits and also carries the property, the homes for sale nearby, the local market and its `method`.\n- **2026-11-19**: Sale valuation lookup for a property or new-build unit, subject to coverage.\n- **2026-11-16**: The credit cost of an operation is given as `x-huisly-credit-cost` in this document.\n- **2026-11-15**: Listings have `state`, `stateSince`, `statusLabel` and `registeredConstructionYear`. The listing search takes `excludeUnderOffer`.\n- **2026-11-13**: Property lookup by address, the free address search, and `crime` and `liveability` on places.\n- **2026-11-12**: Listings and properties carry more data: images, agencies, energy labels, parcels, WOZ values and listing history.\n- **2026-11-11**: A rate limit per API key.\n- **2026-11-10**: Property lookup and place insights.\n- **2026-11-08**: First version: balance, place search and listing search.\n\n## Support\n\nMail [sales@huisly.nl](mailto:sales@huisly.nl) with a question, and include the `X-Request-Id` if you have one.",
+    "description": "Dutch housing data as JSON: open listings, properties and neighbourhood figures.\n\nBase URL: `https://api.huisly.nl`.\n## Quick start\n\n1. **Get an API key.** In the [console](https://www.huisly.nl/business), sign in (we email you a code), create an organization, claim the free trial credits on *Home* (or choose a plan under *Billing*), and create a key under *API keys*. The key is shown once.\n2. **Make your first call.** This one is free.\n\n```bash\ncurl \"https://api.huisly.nl/data/v1/places/search?q=Amsterdam\" \\\n  -H \"X-API-Key: YOUR_API_KEY\"\n```\n\n3. **Read the response** (shortened). Each place has a `type` and a `slug`, which name it in other calls.\n\n```json\n{\n  \"data\": [\n    {\n      \"type\": \"locality\",\n      \"slug\": \"amsterdam-c7sh2t\",\n      \"displayName\": \"Amsterdam\",\n      \"parent\": null\n    },\n    {\n      \"type\": \"municipality\",\n      \"slug\": \"amsterdam-gsxxzjaz98rj\",\n      \"displayName\": \"Amsterdam\",\n      \"parent\": null\n    }\n  ]\n}\n```\n\nThen search the listings for sale in the municipality (1 credit):\n\n```bash\ncurl \"https://api.huisly.nl/data/v1/listings/search\" \\\n  -H \"X-API-Key: YOUR_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"listingType\": \"for-sale\", \"places\": [{\"type\": \"municipality\", \"slug\": \"amsterdam-gsxxzjaz98rj\"}], \"limit\": 5}'\n```\n\nRunnable examples in TypeScript and Python (an address check and open listings per district as CSV, and a webhook receiver) are in the [examples repository](https://github.com/Huisly/huisly-data-api-examples).\n\n## Authentication\n\nSend your API key in the `X-API-Key` header of every request. Keys start with `huis_live_`. Keep them on your server.\n\n## Credits\n\n| Operation | Request | Cost |\n| --- | --- | --- |\n| Check the balance | `GET /data/v1/balance` | Free |\n| Find places | `GET /data/v1/places/search` | Free |\n| Find addresses | `GET /data/v1/addresses/search` | Free |\n| Search listings | `POST /data/v1/listings/search` | 1 credit |\n| Look up a property | `GET /data/v1/properties/lookup` | 2 credits |\n| Get place figures | `GET /data/v1/places/insights` | 2 credits |\n| Look up a sale estimate | `GET /data/v1/valuations/lookup` | 3 credits |\n| Get the Woningrapport price | `GET /data/v1/woningrapports/price` | Free |\n| Order a Woningrapport | `POST /data/v1/woningrapports/orders` | No credits; a report is paid by checkout |\n| List Woningrapport orders | `GET /data/v1/woningrapports/orders` | Free |\n| Look up a Woningrapport order | `GET /data/v1/woningrapports/orders/lookup` | Free |\n| Download a Woningrapport | `GET /data/v1/woningrapports/pdf` | Free |\n\n- Only successful (2xx) requests are charged.\n- A plan adds its credits each paid month, and unused credits expire at the end of it. See the [pricing page](https://www.huisly.nl/data/pricing).\n- `GET /data/v1/balance` returns your balance. Usage and the request log are in the console. The balance can lag a moment and dip slightly below zero, which the next month's credits cover.\n\n## Rate limits\n\nEach API key has a limit per minute, free requests included. Past it, a request gets a 429 `rate_limited` with a `Retry-After` header: the seconds to wait. It costs nothing.\n\n## Pagination\n\nThe listing search pages: 20 listings by default, up to 50 with `limit`. Send `pagination.nextCursor` as `cursor`, with the same search, until it is `null`. Each page costs 1 credit. The list of Woningrapport orders pages the same way, for free.\n\n## Errors\n\nThe body is always `{ \"error\": { \"code\": \"...\", \"message\": \"...\" } }`. Branch on `code`, not `message`.\n\n| Status | Meaning | What to do |\n| --- | --- | --- |\n| 400 | Invalid request | Fix it. Each operation lists its codes. |\n| 401 | Missing, unknown or revoked key | Check the key. |\n| 402 | Not enough credits | Add credits. |\n| 404 | No such path or method, or no such item (`unknown_order`) | Check the URL and the ID. |\n| 409 | Several matches | Narrow the request. |\n| 429 | Too many requests | Wait for `Retry-After`. |\n| 5xx | Server error, or unavailable for now (503) | Try again later. It costs nothing. |\n\nAccepted requests have an `X-Request-Id` header. Quote it to support.\n\n## Data formats\n\n- Prices are euro cents in a string: `\"42500000\"` is €425,000. WOZ values and place figures in euros are numbers.\n- Areas are in square metres, timestamps are RFC 3339 in UTC.\n- `null` means unknown. A required field is never left out; an optional one is marked so in its schema.\n- Examples are sample data.\n\n## Data and licences\n\n- Property facts come from the BAG, the Kadaster and EP-Online (RVO). Listing text, images and prices come from the providers, named on each advertisement.\n- Place figures need credit: CBS, EP-Online (RVO), the Ministry of the Interior and Kingdom Relations (Leefbaarometer) and the police via CBS (crime). Show the response's `attribution` wherever you republish them. A registered energy label carries its own.\n\n## Woningrapport\n\nOrder a PDF about one home, including ownership and sale information from the Kadaster. Your organization pays through Paddle. These API calls cost no credits. Set `HUISLY_API_KEY` on your server. The examples use an invented address and order ID.\n\n### Check the price\n\n```bash\nbase=https://api.huisly.nl/data/v1/woningrapports\ncurl \"$base/price\" -H \"X-API-Key: $HUISLY_API_KEY\"\n```\n\nShow `businessPriceCents` in `currency` to the buyer. For example, `\"995\"` in EUR means €9.95 including Dutch VAT. This amount already includes any subscriber discount. Check `discountApplies` before showing a saving. The final VAT depends on the billing details at checkout.\n\n### Choose the home\n\nFind the current Business Terms version in the `termsVersion` field of **Order a Woningrapport** below. Send the version your organization accepts. Include `houseLetter` and `houseNumberAddition` separately when present.\n\n```bash\ncurl \"$base/orders\" -H \"X-API-Key: $HUISLY_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\n       \"postalCode\":\"1015CC\",\"houseNumber\":\"999\",\n       \"termsVersion\":\"business-2026-12-28\"\n     }'\n```\n\n**409 `ambiguous_address`** means several homes match. No order was placed. Show the buyer each entry in `error.details.candidates`, using its `address` when available or its letter and addition. If the buyer can identify the home, send its `propertySlug` as `slug` in place of all address fields. Never pick the first match automatically.\n\n```bash\ncurl \"$base/orders\" -H \"X-API-Key: $HUISLY_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\n       \"slug\":\"amsterdam-keizersgracht-999-2-k8d3m2p9x4qz\",\n       \"termsVersion\":\"business-2026-12-28\"\n     }'\n```\n\nFor `unknown_address` or `unknown_property`, check the input. For `property_unavailable`, stop. This can happen when several apartment rights share one address and Huisly cannot establish which one to report on. For `terms_version_unknown`, check the accepted Business Terms version.\n\n### Pay and track the order\n\nSave the returned `id`. Confirm `property.address`, `priceCents` and `currency` with the buyer before opening `checkoutUrl` in a browser. An unpaid checkout expires after a day. If the link is null, check the status. Payment may already be underway.\n\nReplace the sample ID with the saved ID. Check the status **at most once a minute**. Each lookup counts toward your API key’s rate limit. Keep checking while waiting for payment (`awaiting_payment`) or for Huisly to obtain the report (`paid`). If you lose the ID, list the organization's recent orders with `GET /data/v1/woningrapports/orders`.\n\n```bash\nid=9b2f6c1e-4d8a-4f3b-a6e2-7c1d0e5f8a91\ncurl \"$base/orders/lookup?orderId=$id\" -H \"X-API-Key: $HUISLY_API_KEY\"\n```\n\n- **`delivered` or `partially_delivered`** — check `parts` for what was delivered and download the available report.\n- **`payment_failed`** — the buyer can retry payment at the same `checkoutUrl`. Keep checking this order.\n- **`canceled`** — stop checking. Place a new order if the buyer still wants the report.\n- **`closed`** — Huisly staff have settled the order. Stop checking.\n- **`refund_pending` or `refund_requested`** — Huisly arranges a full refund if the Kadaster delivers no paid parts or the ownership information is invalid. Check back for `refunded` before treating the refund as complete.\n- **`refund_rejected`, `needs_review` or `payment_mismatch`** — contact [support](mailto:sales@huisly.nl) with the order ID and `X-Request-Id` before ordering again.\n\n### Download the PDF\n\nDownload before `reportAvailableUntil` (30 days after delivery). Use `nl` for Dutch or `en` for English.\n\n```bash\ncurl --fail-with-body \"$base/pdf?orderId=$id&language=en\" \\\n  -H \"X-API-Key: $HUISLY_API_KEY\" -o woningrapport.pdf\n```\n\nOn an HTTP error, `--fail-with-body` makes curl exit with an error and saves the error response in `woningrapport.pdf` instead of a PDF.\n\nFor 404 `report_unavailable`, check the order status and expiry. For 429, wait the number of seconds in `Retry-After`. For 503 `pdf_busy` or `request_in_progress`, retry after a few seconds.\n\n## Webhooks\n\nEvents omit descriptions in other languages. After an event, request include=descriptions in property lookup using propertySlug or repeat the listing search with include set to descriptions. Translations may be available later.\n\nBe told when a listing changes instead of polling the listing search. Add an HTTPS endpoint in the console, on port 443 or 8443 and a public host name, and Huisly sends it a `POST` with a JSON body for each event. Webhooks are for every organization with credits, with or without a paid Data API plan, so your free trial credits can be spent on them. An endpoint can limit its listing events by listing type, places and filters, as in the listing search.\n\n### Events\n\n- `listing.created`: a new listing\n- `listing.closed`: a listing closed\n- `listing.reopened`: a listing reopened\n- `listing.price_changed`: a listing's price changed\n- `listing.state_changed`: a listing's state changed\n- `listing.sources_changed`: a listing's advertisements changed\n- `credits.low`: credits are running low\n- `credits.exhausted`: credits are used up\n- `webhook.ping`: a test event\n\nAdvertisements of one home by several providers are one listing, with up to one open advertisement per provider in `sources`, so the listing events are about the listing, not repeated per provider. `listing.sources_changed` is optional: an endpoint gets it only when you choose it, for when you track which providers advertise a home. Leave it out if you don't.\n\nA home back on the market can continue its closed listing (`listing.reopened`) or be a new listing, with a new `id` and a `listing.created` event. To keep one record per property across listings, key it on the listing's `propertySlug` or `bagVerblijfsobjectId`, which stay the same for every listing of the home; both are `null` for a listing without a register address, which has no property to key on.\n\nSometimes two listings turn out to be one home. One of them then closes, and its `listing.closed` event names the listing that has its advertisements now in `mergedIntoListingId`: replace the closed listing with that one instead of taking the home off the market.\n\n`listing.price_changed` tells only price changes Huisly is sure of, by the same rules as `priceChanges` in the property lookup: an advertisement that changed its own price. You get no event when the listing's price moves for another reason, such as a switch to another advertisement, a correction by Huisly, an implausible jump, a price on request, or a website Huisly cannot read reliably at the moment. When a price goes back within 30 days, you can have had an event for the first change and get none for the return, and an event that still waits is dropped when Huisly is no longer sure of its change. So don't add the changes up, and don't take the price now from an event: it shows the listing as it was when the event was queued. Read the price now from the listing search.\n\nEvery body has an `id`, a `type`, a `timestamp` (when it happened) and `data`. A listing event has `data.listing`: the listing as the listing search serves it, as it is when the delivery is queued. The account events have `data: { balance, lowMark }`. Ignore fields and event types you don't know.\n\n```json\n{\n  \"id\": \"3f6d8a52-91c4-4b0e-8f1a-5d2c7e9b4a10\",\n  \"type\": \"listing.price_changed\",\n  \"timestamp\": \"2026-11-15T10:21:08.412Z\",\n  \"data\": {\n    \"listing\": { \"id\": \"0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10\", \"priceCents\": \"42500000\", \"...\": \"the listing, as in the listing search\" },\n    \"previousPriceCents\": \"43500000\",\n    \"priceCents\": \"42500000\"\n  }\n}\n```\n\n### Pricing\n\n- Listing events cost 1 credit per started block of 10 events per organization, charged when the block starts. An event counts once, however many endpoints get it and however often it is retried, and it stays charged if it is never delivered.\n- Tests (`webhook.ping`) and account events (`credits.low`, `credits.exhausted`) are free.\n- Free trial credits and top-ups pay for webhook events like any other credits. An organization that never had credits has no webhooks until it claims its trial credits or tops up.\n- Without credits, listing events wait up to 72 hours, then expire undelivered.\n- `credits.low` is sent when your balance falls below 10% of the paid plan's monthly credits (without a plan, of your latest credit grant), and `credits.exhausted` when it is below one credit. Each is sent again only after the balance has been back above the low mark.\n\n### Verifying the signature\n\nEvery request has the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`, as in [Standard Webhooks](https://www.standardwebhooks.com). Check the signature before you trust a request. The endpoint's secret (`whsec_` and base64) is shown once. The signature is the base64 HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>`, keyed with the bytes of the base64 after `whsec_`. Use the raw body, reject a timestamp more than 5 minutes from your clock, and accept the request if any signature matches: for 24 hours after you rotate a secret, the header has two.\n\n```javascript\nconst { createHmac, timingSafeEqual } = require(\"node:crypto\");\n\n// secret: \"whsec_...\". headers: the request's headers, lower case. rawBody: the body as received.\nfunction verifyWebhook(secret, headers, rawBody) {\n  const id = headers[\"webhook-id\"], timestamp = headers[\"webhook-timestamp\"];\n  if (!(Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300)) throw new Error(\"The timestamp is too far from now\");\n  const key = Buffer.from(secret.slice(\"whsec_\".length), \"base64\");\n  const expected = createHmac(\"sha256\", key).update(id + \".\" + timestamp + \".\").update(rawBody).digest();\n  const matches = (headers[\"webhook-signature\"] ?? \"\").split(\" \").some((candidate) => {\n    const [version, signature] = candidate.split(\",\");\n    const actual = Buffer.from(signature ?? \"\", \"base64\");\n    return version === \"v1\" && actual.length === expected.length && timingSafeEqual(actual, expected);\n  });\n  if (!matches) throw new Error(\"No signature matches\");\n  return JSON.parse(rawBody.toString());\n}\n```\n\nA complete receiver in TypeScript and Python, with tests against the Standard Webhooks test vector, is in the [examples repository](https://github.com/Huisly/huisly-data-api-examples).\n\n### Retries and idempotency\n\n- Reply with any 2xx status within 15 seconds, before slow work. The response body is not read.\n- Delivery is at least once and not in order. Dedupe on `webhook-id`, and keep the newest of two events of one listing by `timestamp`.\n- Anything else (another status, a timeout, a failed connection, a redirect) is tried again after 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, 10 hours, 14 hours, 20 hours, 24 hours, then given up, after about 3 days.\n- A 410 disables the endpoint and drops its queued events.\n\n## Compatibility and versions\n\n`/data/v1` is the only version, and it only grows. Ignore response fields you don't know, treat unknown enum values (error codes too) as unknown, and handle other status codes by class (4xx, 5xx). An unknown request field is a 400.\n\n### Changelog\n\n- **2026-12-28**: Search and active listings can show auction and short stay details, firstSeenAt, placeOnly and application fees by source. Search accepts onlyAuctions, excludeAuctions and excludeShortStay in filters and listedWithinDays at the top level. Request descriptions with include on search or property lookup.\n- **2026-12-28**: The current version of the Business Terms you accept with an order is `business-2026-12-28`. Send it as `termsVersion`; `business-2026-11-21` is still accepted.\n- **2026-12-24**: `listing.price_changed` is sent only for price changes Huisly is sure of, by the same rules as `priceChanges` in the property lookup. Before, it was also sent when a listing's price moved because another advertisement took over or a price became known. Events already sent are not sent again.\n- **2026-12-24**: Each entry of a property's `listingHistory` can have `priceChanges`, the dated changes of its asking price Huisly is sure of, since 25 November 2026, and `firstPriceCents`, its first asking price where Huisly knows it. Both are optional; a lookup costs the same.\n- **2026-12-13**: A listing has `bagVerblijfsobjectId`, the BAG identification of its property, or `null` without a register address; a copy of a listing taken before this change has none. It and `propertySlug` stay the same for every listing of a home, so you can keep one record per property when a home is relisted under a new listing `id`.\n- **2026-12-13**: A new, optional webhook event, `listing.sources_changed`: a provider's advertisement joined or left an open listing, with the `added` and `removed` advertisements. Endpoints get it only when they subscribe to it; nothing changes for those that don't.\n- **2026-12-11**: Each candidate of a `409 ambiguous_address` can carry `address` (street, house number, letter, addition, postal code and town), so you can show which home each one is. Optional: treat a candidate without it as before.\n- **2026-12-11**: Reading an address (the address search, and the property and valuation lookups by address) can answer `503 search_timeout` with a `Retry-After` header when it takes too long twice in a row, most often during a moment of heavy load. Try again after that many seconds; nothing is charged. The same case was a `500` before.\n- **2026-12-11**: An order by address can also answer `503 search_timeout` with a `Retry-After` header, as the lookups by address do.\n- **2026-12-03**: A listing can include `priceWithUnknownPeriodCents`, the advertised amount in euro cents as a string when the advertisement gives a price without a known period. In this case `priceCents`, `statedPriceCents` and `priceBasis` are `null`. Other listings omit the new field.\n- **2026-11-26**: Two new nullable fields, always present: a listing has `statedPriceCents` and `priceBasis` (`per-month`, `per-year`, `per-m2-year`, `per-m2-month`, `per-room`, `fixed`, `per-m2`). They are set when the advertisement states its price on another basis than `priceCents` (for example EUR 57,000 per year, where `priceCents` stays the monthly amount), and `null` otherwise. `priceCents` is unchanged.\n- **2026-11-23**: Sale estimates cover far more homes: a new `method`, `comparables`, values a home without a usable WOZ value from the asking prices nearby, with its own measured range; a new `groundLease`, `ongoing`, marks a home valued as if its ongoing ground lease were bought off. A listing that is not a plain vacant sale no longer withholds the estimate: it is only not compared.\n- **2026-11-21**: Order the Woningrapport for a home, paid by a checkout link at the consumer price less a discount for subscribers, and download it as a PDF in Dutch or English (`/data/v1/woningrapports/...`). The PDF is the first response that isn't JSON.\n- **2026-11-21**: Each sale estimate scenario carries its central estimate (`pointCents`) and a likely range (`likelyLowCents`, `likelyHighCents`), with `evidence.likelyCoverage`; a new `method`, `woz_comparables_and_ask`, also weighs the home's own asking price.\n- **2026-11-20**: A sale estimate costs 3 credits and also carries the property, the homes for sale nearby, the local market and its `method`.\n- **2026-11-19**: Sale valuation lookup for a property or new-build unit, subject to coverage.\n- **2026-11-16**: The credit cost of an operation is given as `x-huisly-credit-cost` in this document.\n- **2026-11-15**: Listings have `state`, `stateSince`, `statusLabel` and `registeredConstructionYear`. The listing search takes `excludeUnderOffer`.\n- **2026-11-13**: Property lookup by address, the free address search, and `crime` and `liveability` on places.\n- **2026-11-12**: Listings and properties carry more data: images, agencies, energy labels, parcels, WOZ values and listing history.\n- **2026-11-11**: A rate limit per API key.\n- **2026-11-10**: Property lookup and place insights.\n- **2026-11-08**: First version: balance, place search and listing search.\n\n## Support\n\nMail [sales@huisly.nl](mailto:sales@huisly.nl) with a question, and include the `X-Request-Id` if you have one.",
     "contact": {
       "name": "Huisly Data",
       "url": "https://www.huisly.nl/data",
@@ -48,6 +48,10 @@
     {
       "name": "Neighbourhoods",
       "description": "Figures for a municipality, district or neighbourhood."
+    },
+    {
+      "name": "Woningrapport",
+      "description": "Order the Huisly Woningrapport about a home, which combines Kadaster products, paid by checkout, and download it as a PDF."
     },
     {
       "name": "Webhooks",
@@ -457,7 +461,7 @@
           "Listings"
         ],
         "summary": "Search listings",
-        "description": "Finds open listings for sale or for rent in up to 10 places, newest first, a page at a time. Take each place's `type` and `slug` from the place search. Each listing comes in full. Listings whose property's data is unavailable are left out.\n\nFollow `pagination.nextCursor` until it is `null`. The order is fixed (`listedAt`, then `id`), and paging never repeats or skips a listing that stays open and matching. There is no total count.\n\nCosts 1 credit per page.",
+        "description": "Finds open listings for sale or for rent in up to 10 places, newest first, a page at a time. Take each place's `type` and `slug` from the place search. Each listing comes in full. Advertisements of one home by several providers are one listing, with each provider's advertisement in `sources` (listings without a register address are not merged). Listings whose property's data is unavailable are left out.\n\nFollow `pagination.nextCursor` until it is `null`. The order is fixed (`listedAt`, then `id`), and paging never repeats or skips a listing that stays open and matching. There is no total count.\n\nCosts 1 credit per page.",
         "requestBody": {
           "required": true,
           "content": {
@@ -590,7 +594,7 @@
           "Properties"
         ],
         "summary": "Look up a property",
-        "description": "Returns one property: address, places, area, building, parcel, energy label, WOZ values, images, open listings, listing history, and the open datasets Huisly holds for it: ground lease (erfpacht), foundations, flooding and heat, the planned heat transition, the building in 3D, noise, air quality, protected areas, national monuments (rijksmonumenten) and municipal housing costs.\n\nA dataset is `null` where Huisly holds nothing for the property. Show each dataset's `attribution` with its figures.\n\nSend either:\n\n- `slug`, from a listing's `propertySlug` or the address search. An unknown slug is a 400 `unknown_property`.\n- `postalCode` and `houseNumber`, plus `houseLetter` and `houseNumberAddition` if the address has them. Several matches give a 409 `ambiguous_address`, none a 400 `unknown_address`. Neither is charged.\n\nIf a property's data is unavailable, a lookup by slug returns `dataHidden: true` with only the address and location, and a lookup by address doesn't find it.\n\nCosts 2 credits.",
+        "description": "Returns one property: address, places, area, building, parcel, energy label, WOZ values, images, open listings, listing history, and the open datasets Huisly holds for it: ground lease (erfpacht), foundations, flooding, heat, neighbourhood indicators and regional hail, the planned heat transition, the building in 3D, noise, air quality, protected areas, national monuments (rijksmonumenten) and municipal housing costs.\n\nOptional `cadastralRelationships` describes physical matches only and never proves ownership. Optional `climate.dashboard` and `climate.hail` describe areas only. Hidden homes omit physical links and return null climate. These additions are excluded from sale valuations.\n\nA dataset is `null` where Huisly holds nothing for the property. Show each dataset's `attribution` with its figures.\n\nSend either:\n\n- `slug`, from a listing's `propertySlug` or the address search. An unknown slug is a 400 `unknown_property`.\n- `postalCode` and `houseNumber`, plus `houseLetter` and `houseNumberAddition` if the address has them. Several matches give a 409 `ambiguous_address`, none a 400 `unknown_address`. Neither is charged.\n\nIf a property's data is unavailable, a lookup by slug returns `dataHidden: true` with only the address and location, and a lookup by address doesn't find it.\n\nCosts 2 credits.",
         "parameters": [
           {
             "name": "slug",
@@ -644,6 +648,16 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9]{1,4}$"
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "description": "Add original, Dutch and English versions of available active listing descriptions. Omit for the usual response.",
+            "schema": {
+              "type": "string",
+              "const": "descriptions"
             }
           }
         ],
@@ -1204,6 +1218,803 @@
         },
         "x-huisly-credit-cost": 3
       }
+    },
+    "/data/v1/woningrapports/price": {
+      "get": {
+        "operationId": "getWoningrapportPrice",
+        "tags": [
+          "Woningrapport"
+        ],
+        "summary": "Get the Woningrapport price",
+        "description": "The price of one Woningrapport and what your organization pays for one now: the consumer price, with a discount while your organization has an active subscription: a Data API plan that is active or in its trial (not one past due, paused or canceled), or a paid Makelaar plan in good standing, including the short grace period while a renewal payment is retried. A quote for a buyer in the Netherlands; an order's own `priceCents` is the one that counts. Costs no credits.",
+        "responses": {
+          "200": {
+            "description": "The price.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WoningrapportPrice"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.\n\n- `invalid_api_key`: Missing, unknown or revoked API key.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "How to authenticate: always `ApiKey header=\"X-API-Key\"`.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "ApiKey header=\"X-API-Key\""
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidApiKeyError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests.\n\n- `rate_limited`: Wait for `Retry-After`, then retry. Nothing is charged.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d*$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. Try again later. Nothing is charged.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": false,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable for now. Try again later. Nothing is charged.\n\n- `woningrapport_unavailable`: Huisly is not selling the Woningrapport right now. Your organization's paid orders stay readable.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetWoningrapportPriceUnavailableError"
+                }
+              }
+            }
+          }
+        },
+        "x-huisly-credit-cost": 0
+      }
+    },
+    "/data/v1/woningrapports/orders": {
+      "post": {
+        "operationId": "createWoningrapportOrder",
+        "tags": [
+          "Woningrapport"
+        ],
+        "summary": "Order a Woningrapport",
+        "description": "Places an order for a Woningrapport about one home and returns it with its `checkoutUrl`. Open it in a browser to pay: anyone in your organization can, with a card or other method Paddle offers, and Paddle sends the invoice to the email entered there. Nothing is bought from the Kadaster until the payment is confirmed.\n\nName the home by `slug`, or by `postalCode` and `houseNumber` (with `houseLetter` and `houseNumberAddition` if it has them), as in the property lookup: an unknown slug is a 400 `unknown_property`, an address no home has a 400 `unknown_address`, and one several homes have a 409 `ambiguous_address` listing them.\n\nThe price is the one `GET /data/v1/woningrapports/price` gives now. An unpaid order of your organization for the same home, at the same price and terms, is returned again instead of a second one while it can be paid; one that is being paid is returned with `checkoutUrl: null`. A checkout not paid within a day is canceled.\n\nCosts no credits: the report is paid by its checkout.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWoningrapportOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The order, with the checkout that pays it.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WoningrapportOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.\n\n- `validation_failed`: Invalid parameter or body. `message` says which.\n- `unknown_property`: No property has this `slug`.\n- `unknown_address`: No property has this address.\n- `property_unavailable`: No Woningrapport can be sold for this home: it has no registered (BAG) address, or its data is hidden at its owner's request.\n- `terms_version_unknown`: `termsVersion` is not a version of Huisly's Business Terms that Huisly knows (a consumer Woningrapport terms version is not one). The current one is `business-2026-12-28`.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support. A 400 for a JSON body that can't be parsed has none: it is rejected before the API key is checked.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateWoningrapportOrderBadRequestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.\n\n- `invalid_api_key`: Missing, unknown or revoked API key.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "How to authenticate: always `ApiKey header=\"X-API-Key\"`.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "ApiKey header=\"X-API-Key\""
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidApiKeyError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "More than one match.\n\n- `ambiguous_address`: Several properties have this address. `details.candidates` lists them, each with its slug and, when known, its `address`: send a `houseLetter` and `houseNumberAddition`, or a `slug`.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AmbiguousAddressError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests.\n\n- `rate_limited`: Wait for `Retry-After`, then retry. Nothing is charged.\n- `too_many_orders`: Your organization placed the most orders a day allows. Wait for `Retry-After`.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d*$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateWoningrapportOrderTooManyRequestsError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. Try again later. Nothing is charged.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": false,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable for now. Try again later. Nothing is charged.\n\n- `woningrapport_unavailable`: Huisly is not selling the Woningrapport right now. Your organization's paid orders stay readable.\n- `buying_paused`: Ordering is paused for a moment. Try again later.\n- `request_in_progress`: Another request of your organization (an order, or a PDF being counted) is being handled. Try again in a few seconds.\n- `search_timeout`: Reading the address took too long, most often during a moment of heavy load. Try again after `Retry-After` seconds. Nothing is charged.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before trying again. Sent with `search_timeout`; not with the other 503 codes.",
+                "required": false,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d*$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateWoningrapportOrderUnavailableError"
+                }
+              }
+            }
+          }
+        },
+        "x-huisly-credit-cost": 0
+      },
+      "get": {
+        "operationId": "listWoningrapportOrders",
+        "tags": [
+          "Woningrapport"
+        ],
+        "summary": "List Woningrapport orders",
+        "description": "Your organization's orders, newest first, 20 a page by default and at most 50. Follow `pagination.nextCursor` until it is `null`. Free.",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The previous page's `pagination.nextCursor`. Leave it out for the first page.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "The most orders to return, 1 to 50; 20 when left out.",
+            "schema": {
+              "default": 20,
+              "examples": [
+                20
+              ],
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of orders.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListWoningrapportOrdersResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.\n\n- `validation_failed`: Invalid parameter or body. `message` says which.\n- `invalid_cursor`: `cursor` is not one this list returned. Start again from the first page.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListWoningrapportOrdersBadRequestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.\n\n- `invalid_api_key`: Missing, unknown or revoked API key.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "How to authenticate: always `ApiKey header=\"X-API-Key\"`.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "ApiKey header=\"X-API-Key\""
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidApiKeyError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests.\n\n- `rate_limited`: Wait for `Retry-After`, then retry. Nothing is charged.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d*$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. Try again later. Nothing is charged.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": false,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable for now. Try again later. Nothing is charged.\n\n- `woningrapport_unavailable`: Huisly is not selling the Woningrapport right now. Your organization's paid orders stay readable.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListWoningrapportOrdersUnavailableError"
+                }
+              }
+            }
+          }
+        },
+        "x-huisly-credit-cost": 0
+      }
+    },
+    "/data/v1/woningrapports/orders/lookup": {
+      "get": {
+        "operationId": "lookupWoningrapportOrder",
+        "tags": [
+          "Woningrapport"
+        ],
+        "summary": "Look up a Woningrapport order",
+        "description": "One order of your organization, by its `id`. Poll it after the checkout until `status` is `delivered` or `partially_delivered`, once a minute at most; then download the PDF. Free.",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "query",
+            "required": true,
+            "description": "The order's `id`.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "examples": [
+                "9b2f6c1e-4d8a-4f3b-a6e2-7c1d0e5f8a91"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The order.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WoningrapportOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.\n\n- `validation_failed`: Invalid parameter or body. `message` says which.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupWoningrapportOrderBadRequestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.\n\n- `invalid_api_key`: Missing, unknown or revoked API key.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "How to authenticate: always `ApiKey header=\"X-API-Key\"`.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "ApiKey header=\"X-API-Key\""
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidApiKeyError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.\n\n- `unknown_order`: Your organization has no order with this ID.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupWoningrapportOrderNotFoundError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests.\n\n- `rate_limited`: Wait for `Retry-After`, then retry. Nothing is charged.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d*$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. Try again later. Nothing is charged.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": false,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable for now. Try again later. Nothing is charged.\n\n- `woningrapport_unavailable`: Huisly is not selling the Woningrapport right now. Your organization's paid orders stay readable.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupWoningrapportOrderUnavailableError"
+                }
+              }
+            }
+          }
+        },
+        "x-huisly-credit-cost": 0
+      }
+    },
+    "/data/v1/woningrapports/pdf": {
+      "get": {
+        "operationId": "downloadWoningrapportPdf",
+        "tags": [
+          "Woningrapport"
+        ],
+        "summary": "Download a Woningrapport",
+        "description": "The report of a delivered order as a PDF, in Dutch (`nl`) or English (`en`), drawn when requested, while `reportAvailableUntil` has not passed. `Content-Disposition: attachment` names the file. Free.",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "query",
+            "required": true,
+            "description": "The order's `id`.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "examples": [
+                "9b2f6c1e-4d8a-4f3b-a6e2-7c1d0e5f8a91"
+              ]
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "The PDF's language: `nl` (Dutch, when left out) or `en` (English).",
+            "schema": {
+              "default": "nl",
+              "examples": [
+                "en"
+              ],
+              "type": "string",
+              "enum": [
+                "nl",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.\n\n- `validation_failed`: Invalid parameter or body. `message` says which.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadWoningrapportPdfBadRequestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.\n\n- `invalid_api_key`: Missing, unknown or revoked API key.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "How to authenticate: always `ApiKey header=\"X-API-Key\"`.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "ApiKey header=\"X-API-Key\""
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidApiKeyError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.\n\n- `unknown_order`: Your organization has no order with this ID.\n- `report_unavailable`: The order has no report to download: not paid or delivered yet, not deliverable (refunded), or past `reportAvailableUntil`.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadWoningrapportPdfNotFoundError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests.\n\n- `rate_limited`: Wait for `Retry-After`, then retry. Nothing is charged.\n- `too_many_pdf_requests`: Your organization downloaded the most PDFs an hour allows. Wait for `Retry-After`.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d*$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadWoningrapportPdfTooManyRequestsError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. Try again later. Nothing is charged.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": false,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable for now. Try again later. Nothing is charged.\n\n- `woningrapport_unavailable`: Huisly is not selling the Woningrapport right now. Your organization's paid orders stay readable.\n- `pdf_busy`: Huisly is drawing other PDFs. Try again in a few seconds.\n- `request_in_progress`: Another request of your organization (an order, or a PDF being counted) is being handled. Try again in a few seconds.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadWoningrapportPdfUnavailableError"
+                }
+              }
+            }
+          }
+        },
+        "x-huisly-credit-cost": 0
+      }
     }
   },
   "webhooks": {
@@ -1421,7 +2232,7 @@
           "Webhooks"
         ],
         "summary": "A listing's price changed",
-        "description": "Sent when the asking price of an open listing changes. The filter is applied to the new price. Pricing, signatures and retries are in the introduction, under Webhooks.",
+        "description": "Sent when an advertisement changes its asking price and the price of its open listing follows. Only changes Huisly is sure of, as in `priceChanges` of the property lookup. The filter is applied to the new price. Pricing, signatures and retries are in the introduction, under Webhooks.",
         "security": [],
         "parameters": [
           {
@@ -1535,6 +2346,75 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ListingStateChangedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "The endpoint is gone: Huisly disables it."
+          },
+          "2XX": {
+            "description": "Received. Any 2xx counts as delivered."
+          },
+          "default": {
+            "description": "Anything else is a failure: the event is sent again later, for about 3 days."
+          }
+        }
+      }
+    },
+    "listing.sources_changed": {
+      "post": {
+        "operationId": "webhookListingSourcesChanged",
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "A listing's advertisements changed",
+        "description": "Sent when a provider's advertisement joins or leaves an open listing that matches the endpoint's filter, changing the providers in its `sources`. Optional: only endpoints that subscribe to it get it. Leave it out if you don't track which providers advertise a home. A listing event, priced like the others. Pricing, signatures and retries are in the introduction, under Webhooks.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event's ID, the `id` of the body. The same on every attempt: dedupe on it.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When this attempt was sent, in seconds since the Unix epoch. Reject one more than 5 minutes from your clock.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$",
+              "examples": [
+                "1794738068"
+              ]
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "Signatures separated by spaces, each `v1,` and a base64 signature. See Webhooks in the introduction.",
+            "schema": {
+              "type": "string",
+              "examples": [
+                "v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4="
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListingSourcesChangedEvent"
               }
             }
           }
@@ -2048,6 +2928,233 @@
           }
         ]
       },
+      "CreateWoningrapportOrderBadRequestError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "validation_failed",
+                  "unknown_property",
+                  "unknown_address",
+                  "property_unavailable",
+                  "terms_version_unknown"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "validation_failed",
+              "message": "✖ Send `slug`, or `postalCode` and `houseNumber`\n  → at slug"
+            }
+          },
+          {
+            "error": {
+              "code": "unknown_property",
+              "message": "The property does not exist"
+            }
+          },
+          {
+            "error": {
+              "code": "unknown_address",
+              "message": "No property has this address"
+            }
+          },
+          {
+            "error": {
+              "code": "property_unavailable",
+              "message": "No Woningrapport can be ordered for this property"
+            }
+          },
+          {
+            "error": {
+              "code": "terms_version_unknown",
+              "message": "The terms version is not one Huisly knows"
+            }
+          }
+        ]
+      },
+      "CreateWoningrapportOrderRequest": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The property's slug, from a listing's `propertySlug`, the address search or the property lookup.",
+            "examples": [
+              "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz"
+            ]
+          },
+          "postalCode": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{3} ?[A-Za-z]{2}$",
+            "description": "The postal code, such as `1015CC` or `1015 cc`. Send it with `houseNumber`, instead of `slug`."
+          },
+          "houseNumber": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,4}$",
+            "description": "The house number, such as `999`. Send it with `postalCode`."
+          },
+          "houseLetter": {
+            "type": "string",
+            "pattern": "^[A-Za-z]$",
+            "description": "The house letter, if the address has one."
+          },
+          "houseNumberAddition": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]{1,4}$",
+            "description": "The house number addition, such as `2`, if the address has one."
+          },
+          "termsVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "The version of Huisly's Business Terms your organization accepts with the order (their Part D covers the Woningrapport): `business-2026-12-28` today. Organizations accept the Business Terms, not the consumer Woningrapport terms: a consumer terms version, or any version Huisly does not know, is a 400 `terms_version_unknown`.",
+            "examples": [
+              "business-2026-12-28"
+            ]
+          }
+        },
+        "required": [
+          "termsVersion"
+        ],
+        "additionalProperties": false,
+        "description": "The home to order a report about, by `slug` or by address (not both), and the terms accepted.",
+        "examples": [
+          {
+            "slug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+            "termsVersion": "business-2026-12-28"
+          },
+          {
+            "postalCode": "1015CC",
+            "houseNumber": "999",
+            "houseNumberAddition": "2",
+            "termsVersion": "business-2026-12-28"
+          }
+        ]
+      },
+      "CreateWoningrapportOrderTooManyRequestsError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "rate_limited",
+                  "too_many_orders"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "rate_limited",
+              "message": "Too many requests; retry after the number of seconds in the `Retry-After` header"
+            }
+          },
+          {
+            "error": {
+              "code": "too_many_orders",
+              "message": "Too many Woningrapport orders today; try again later"
+            }
+          }
+        ]
+      },
+      "CreateWoningrapportOrderUnavailableError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "woningrapport_unavailable",
+                  "buying_paused",
+                  "request_in_progress",
+                  "search_timeout"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "woningrapport_unavailable",
+              "message": "The Woningrapport is not available right now"
+            }
+          },
+          {
+            "error": {
+              "code": "buying_paused",
+              "message": "Ordering a Woningrapport is paused for a moment; try again later"
+            }
+          },
+          {
+            "error": {
+              "code": "request_in_progress",
+              "message": "Another order request of your organization is in progress; try again"
+            }
+          },
+          {
+            "error": {
+              "code": "search_timeout",
+              "message": "The address search took too long. Try again after Retry-After seconds"
+            }
+          }
+        ]
+      },
       "CreditsExhaustedEvent": {
         "type": "object",
         "properties": {
@@ -2232,6 +3339,182 @@
           "limit"
         ],
         "description": "Where the next page starts."
+      },
+      "DownloadWoningrapportPdfBadRequestError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "validation_failed"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "validation_failed",
+              "message": "✖ Invalid option: expected one of \"nl\"|\"en\"\n  → at language"
+            }
+          }
+        ]
+      },
+      "DownloadWoningrapportPdfNotFoundError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "unknown_order",
+                  "report_unavailable"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "unknown_order",
+              "message": "The order does not exist"
+            }
+          },
+          {
+            "error": {
+              "code": "report_unavailable",
+              "message": "The order has no report to download"
+            }
+          }
+        ]
+      },
+      "DownloadWoningrapportPdfTooManyRequestsError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "rate_limited",
+                  "too_many_pdf_requests"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "rate_limited",
+              "message": "Too many requests; retry after the number of seconds in the `Retry-After` header"
+            }
+          },
+          {
+            "error": {
+              "code": "too_many_pdf_requests",
+              "message": "Too many PDF downloads this hour; try again later"
+            }
+          }
+        ]
+      },
+      "DownloadWoningrapportPdfUnavailableError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "woningrapport_unavailable",
+                  "pdf_busy",
+                  "request_in_progress"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "woningrapport_unavailable",
+              "message": "The Woningrapport is not available right now"
+            }
+          },
+          {
+            "error": {
+              "code": "pdf_busy",
+              "message": "The PDF cannot be drawn right now; try again shortly"
+            }
+          },
+          {
+            "error": {
+              "code": "request_in_progress",
+              "message": "Another order request of your organization is in progress; try again"
+            }
+          }
+        ]
       },
       "EnergyLabel": {
         "type": "string",
@@ -2609,6 +3892,43 @@
           }
         ]
       },
+      "GetWoningrapportPriceUnavailableError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "woningrapport_unavailable"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "woningrapport_unavailable",
+              "message": "The Woningrapport is not available right now"
+            }
+          }
+        ]
+      },
       "GroundLeaseRegister": {
         "type": "object",
         "properties": {
@@ -2844,13 +4164,114 @@
           }
         ]
       },
+      "ListWoningrapportOrdersBadRequestError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "validation_failed",
+                  "invalid_cursor"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "validation_failed",
+              "message": "✖ Too small: expected number to be >=1\n  → at limit"
+            }
+          },
+          {
+            "error": {
+              "code": "invalid_cursor",
+              "message": "The cursor is not valid"
+            }
+          }
+        ]
+      },
+      "ListWoningrapportOrdersResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WoningrapportOrder"
+            },
+            "description": "The orders, newest first."
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/WoningrapportOrderPagination"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "description": "A page of your organization's orders."
+      },
+      "ListWoningrapportOrdersUnavailableError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "woningrapport_unavailable"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "woningrapport_unavailable",
+              "message": "The Woningrapport is not available right now"
+            }
+          }
+        ]
+      },
       "Listing": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "The listing's ID."
+            "description": "The listing's ID. The advertisements Huisly matches to one home are one listing, with up to one per provider in `sources`. A home back on the market can continue its closed listing (for example a new advertisement within 48 hours of the close) or get a new ID. To keep one record per property across listings, key it on `propertySlug` or `bagVerblijfsobjectId` (both `null` for a listing without a register address)."
           },
           "listingType": {
             "$ref": "#/components/schemas/ListingType"
@@ -3034,6 +4455,14 @@
               "2026-11-08T16:04:46.864Z"
             ]
           },
+          "lastSeenOnOffer": {
+            "description": "The day we last saw the home on offer at one of its advertisers, in Dutch time. Absent when it is not known. It is a day, not a time: it is refreshed about once a day.",
+            "examples": [
+              "2026-12-22"
+            ],
+            "type": "string",
+            "format": "date"
+          },
           "location": {
             "$ref": "#/components/schemas/ListingLocation"
           },
@@ -3068,9 +4497,19 @@
             ]
           },
           "propertySlug": {
-            "description": "The slug of the listing's property, or `null`. The property lookup takes it.",
+            "description": "The slug of the listing's property, or `null` when the listing has no register address. The property lookup takes it. It is assigned once and never changes, so every listing of the home, relistings included, has the same one: key one record per property on it.",
             "examples": [
               "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bagVerblijfsobjectId": {
+            "description": "BAG identification of the listing's property (verblijfsobject), 16 digits in a string, as the property lookup serves it, or `null` when the listing has no register address. The same for every listing of the home, relistings included. Sent on every listing since 13 December 2026; a copy of a listing taken before then has none.",
+            "examples": [
+              "0363010000758545"
             ],
             "type": [
               "string",
@@ -3110,7 +4549,7 @@
             "items": {
               "$ref": "#/components/schemas/ListingSource"
             },
-            "description": "The open advertisements, at most one per provider."
+            "description": "The open advertisements matched to this listing, at most one per provider: advertisements of one home by several providers are one listing, with each provider here."
           },
           "registeredEnergyLabel": {
             "anyOf": [
@@ -3129,6 +4568,241 @@
               "$ref": "#/components/schemas/ListingAgency"
             },
             "description": "Estate agencies with a public Huisly page, claimed ones first, at most 10."
+          },
+          "firstSeenAt": {
+            "description": "Earliest effective date of an open advertisement, from publication or first observation. Ordering still uses listedAt.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "placeOnly": {
+            "description": "Only the town or municipality is known, without a street, postcode or finer area.",
+            "type": "boolean"
+          },
+          "shortStay": {
+            "description": "Holiday-only or short rental. maxMonths is the longest stated stay in months, or null if unspecified. This is separate from the price basis.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "holiday",
+                  "short"
+                ],
+                "description": "More values may be added."
+              },
+              "maxMonths": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "maxMonths"
+            ]
+          },
+          "auction": {
+            "description": "An open auction. The starting bid is separate from the asking price. Dates include their UTC offset. onlyOffer means no regular offer. Closing does not establish a sale or outcome.",
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "house": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "startsAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "endsAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "startingBidCents": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "viewingDays": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "startsAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "endsAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "startsAt",
+                    "endsAt"
+                  ]
+                }
+              },
+              "postponed": {
+                "type": "boolean"
+              },
+              "onlyOffer": {
+                "type": "boolean"
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            },
+            "required": [
+              "url",
+              "house",
+              "startsAt",
+              "endsAt",
+              "startingBidCents",
+              "viewingDays",
+              "postponed",
+              "onlyOffer",
+              "links"
+            ]
+          },
+          "descriptions": {
+            "description": "Request include=descriptions in property lookup or send include as the string descriptions in listing search. automatic means a machine translation. A missing language is null. Available on request only.",
+            "type": "object",
+            "properties": {
+              "original": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "language": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "site",
+                      "automatic"
+                    ],
+                    "description": "More values may be added."
+                  }
+                },
+                "required": [
+                  "text",
+                  "language",
+                  "source"
+                ]
+              },
+              "nl": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "language": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "site",
+                          "automatic"
+                        ],
+                        "description": "More values may be added."
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "language",
+                      "source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "en": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "language": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "site",
+                          "automatic"
+                        ],
+                        "description": "More values may be added."
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "language",
+                      "source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "original",
+              "nl",
+              "en"
+            ]
           }
         },
         "required": [
@@ -3162,7 +4836,7 @@
           "registeredEnergyLabel",
           "agencies"
         ],
-        "description": "An open listing: a property for sale or for rent."
+        "description": "An open listing: a property for sale or for rent, with the advertisements of it that Huisly matched, up to one per provider, in `sources`."
       },
       "ListingAgency": {
         "type": "object",
@@ -3233,6 +4907,14 @@
                 "examples": [
                   "2026-11-15T10:21:08.000Z"
                 ]
+              },
+              "mergedIntoListingId": {
+                "description": "Only when the home is still on the market: we saw that two listings were one home, and this one's advertisements now belong to the listing with this ID. Absent when the home itself left the market.",
+                "examples": [
+                  "9f2b7c14-5a3e-4d86-b0c9-2e6f8a1d7b35"
+                ],
+                "type": "string",
+                "format": "uuid"
               }
             },
             "required": [
@@ -3274,6 +4956,7 @@
                 "stateSince": "2026-11-08T16:04:46.864Z",
                 "statusLabel": "Beschikbaar",
                 "listedAt": "2026-11-08T16:04:46.864Z",
+                "lastSeenOnOffer": "2026-12-22",
                 "location": {
                   "municipality": {
                     "slug": "amsterdam-gsxxzjaz98rj",
@@ -3304,6 +4987,7 @@
                 "houseLetter": null,
                 "houseNumberAddition": "2",
                 "propertySlug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+                "bagVerblijfsobjectId": "0363010000758545",
                 "images": [
                   {
                     "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
@@ -3428,6 +5112,7 @@
                 "stateSince": "2026-11-08T16:04:46.864Z",
                 "statusLabel": "Beschikbaar",
                 "listedAt": "2026-11-08T16:04:46.864Z",
+                "lastSeenOnOffer": "2026-12-22",
                 "location": {
                   "municipality": {
                     "slug": "amsterdam-gsxxzjaz98rj",
@@ -3458,6 +5143,7 @@
                 "houseLetter": null,
                 "houseNumberAddition": "2",
                 "propertySlug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+                "bagVerblijfsobjectId": "0363010000758545",
                 "images": [
                   {
                     "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
@@ -3565,6 +5251,28 @@
               "42500000"
             ]
           },
+          "firstPriceCents": {
+            "description": "The price of the listing's first advertisement when Huisly first saw it, in euro cents as a string. `null` when Huisly does not know it for certain, such as when that advertisement was updated since, and always for a listing listed before 25 November 2026.",
+            "examples": [
+              "43500000"
+            ],
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priceChanges": {
+            "description": "The changes of the asking price Huisly saw, oldest first. Given since 25 November 2026, and only when Huisly is sure of them, so the list can miss a change and an empty list does not mean the price never changed. It holds only changes an advertisement made to its own price. Left out are a difference between two advertisements, a change while the listing was closed or not read since it reopened, a change to or from a price on request, a correction, a very small change, an implausible jump, a price that moved and came back within 30 days, and changes from a website Huisly cannot read reliably at the moment, so a change need not start at the price the previous one ended at, and the first and last need not meet `firstPriceCents` and `priceCents`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingPriceChange"
+            }
+          },
           "sources": {
             "type": "array",
             "items": {
@@ -3581,7 +5289,33 @@
           "priceCents",
           "sources"
         ],
-        "description": "One time a property was on the market."
+        "description": "One time a property was on the market.",
+        "examples": [
+          {
+            "id": "9e4c1f7a-2b6d-4c85-a0d3-6f1b8e7c5a24",
+            "listingType": "for-rent",
+            "listedAt": "2026-11-25T08:15:00.000Z",
+            "closedAt": "2026-12-18T10:40:00.000Z",
+            "priceCents": "185000",
+            "firstPriceCents": null,
+            "priceChanges": [
+              {
+                "changedAt": "2026-12-04T07:30:12.000Z",
+                "previousPriceCents": "195000",
+                "priceCents": "185000"
+              }
+            ],
+            "sources": [
+              {
+                "providerName": "ankersmit",
+                "url": "https://www.example.com/huur/amsterdam/appartement-keizersgracht-999-2/",
+                "priceCents": "185000",
+                "listedAt": "2026-11-25T08:15:00.000Z",
+                "closedAt": "2026-12-18T10:40:00.000Z"
+              }
+            ]
+          }
+        ]
       },
       "ListingEpisodeSource": {
         "type": "object",
@@ -3623,6 +5357,10 @@
             "examples": [
               "2026-11-06T09:12:30.000Z"
             ]
+          },
+          "hasApplicationFee": {
+            "description": "Whether this source requires payment to apply.",
+            "type": "boolean"
           },
           "closedAt": {
             "anyOf": [
@@ -3740,6 +5478,18 @@
           },
           "hasApplicationFee": {
             "description": "Only listings that charge an application fee (`true`) or that don't (`false`). Leave it out to match both.",
+            "type": "boolean"
+          },
+          "onlyAuctions": {
+            "description": "Only homes with an open auction, including mixed offers. Takes precedence over excludeAuctions.",
+            "type": "boolean"
+          },
+          "excludeAuctions": {
+            "description": "Leave out auction-only homes. A regular offer alongside an auction stays.",
+            "type": "boolean"
+          },
+          "excludeShortStay": {
+            "description": "Leave out holiday rentals and stays of at most six months.",
             "type": "boolean"
           },
           "excludeUnderOffer": {
@@ -3867,6 +5617,41 @@
         ],
         "description": "How an advertisement states its price: `per-month`, `per-year`, `per-m2-year` (per square metre per year, usual for commercial rent), `per-m2-month`, `per-room` (per month unless the advertisement states another period), `fixed` (one amount, no period) or `per-m2` (no period: land sold per square metre). More values may be added."
       },
+      "ListingPriceChange": {
+        "type": "object",
+        "properties": {
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When Huisly saw the new price.",
+            "examples": [
+              "2026-12-03T09:20:11.000Z"
+            ]
+          },
+          "previousPriceCents": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "description": "The price asked before the change, in euro cents as a string (monthly rent for a rental).",
+            "examples": [
+              "43500000"
+            ]
+          },
+          "priceCents": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "description": "The price asked after the change, in euro cents as a string (monthly rent for a rental).",
+            "examples": [
+              "42500000"
+            ]
+          }
+        },
+        "required": [
+          "changedAt",
+          "previousPriceCents",
+          "priceCents"
+        ],
+        "description": "One change of an asking price, made by the advertisement itself."
+      },
       "ListingPriceChangedEvent": {
         "type": "object",
         "properties": {
@@ -3945,7 +5730,7 @@
           "timestamp",
           "data"
         ],
-        "description": "The asking price of an open listing changed.",
+        "description": "The asking price of an open listing changed: only changes Huisly is sure of, as in `priceChanges` of the property lookup.",
         "examples": [
           {
             "id": "3f6d8a52-91c4-4b0e-8f1a-5d2c7e9b4a10",
@@ -3971,6 +5756,7 @@
                 "stateSince": "2026-11-08T16:04:46.864Z",
                 "statusLabel": "Beschikbaar",
                 "listedAt": "2026-11-08T16:04:46.864Z",
+                "lastSeenOnOffer": "2026-12-22",
                 "location": {
                   "municipality": {
                     "slug": "amsterdam-gsxxzjaz98rj",
@@ -4001,6 +5787,7 @@
                 "houseLetter": null,
                 "houseNumberAddition": "2",
                 "propertySlug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+                "bagVerblijfsobjectId": "0363010000758545",
                 "images": [
                   {
                     "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
@@ -4133,6 +5920,7 @@
                 "stateSince": "2026-11-08T16:04:46.864Z",
                 "statusLabel": "Beschikbaar",
                 "listedAt": "2026-11-08T16:04:46.864Z",
+                "lastSeenOnOffer": "2026-12-22",
                 "location": {
                   "municipality": {
                     "slug": "amsterdam-gsxxzjaz98rj",
@@ -4163,6 +5951,7 @@
                 "houseLetter": null,
                 "houseNumberAddition": "2",
                 "propertySlug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+                "bagVerblijfsobjectId": "0363010000758545",
                 "images": [
                   {
                     "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
@@ -4261,6 +6050,10 @@
             "examples": [
               "2026-11-06T09:12:30.000Z"
             ]
+          },
+          "hasApplicationFee": {
+            "description": "Whether this source requires payment to apply.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4270,6 +6063,199 @@
           "listedAt"
         ],
         "description": "An advertisement behind a listing."
+      },
+      "ListingSourcesChangedEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event's ID, the same as the `webhook-id` header. It is the same on every attempt to deliver the event and on every endpoint it goes to: dedupe on it.",
+            "examples": [
+              "3f6d8a52-91c4-4b0e-8f1a-5d2c7e9b4a10"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "const": "listing.sources_changed",
+            "description": "What happened.",
+            "examples": [
+              "listing.sources_changed"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the change happened: an RFC 3339 timestamp in UTC.",
+            "examples": [
+              "2026-11-15T10:21:08.412Z"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "listing": {
+                "$ref": "#/components/schemas/Listing"
+              },
+              "added": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ListingSource"
+                },
+                "description": "The advertisements that joined the listing, as in its `sources`, as they were when they joined. Often one; empty when one left."
+              },
+              "removed": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ListingSource"
+                },
+                "description": "The advertisements that left the listing (closed or moved to another listing), as they were when they left. Often one; empty when one joined."
+              }
+            },
+            "required": [
+              "listing",
+              "added",
+              "removed"
+            ],
+            "description": "`listing` is the listing as the listing search serves it, as it is when the delivery is queued. Sent only when the providers in `sources` change while the listing stays open with at least one advertisement: never for a new listing's first advertisement (`listing.created`), the one that reopens it (`listing.reopened`) or the last one closing (`listing.closed`), and not when a provider already there adds, closes or replaces one of several advertisements."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "timestamp",
+          "data"
+        ],
+        "description": "A provider's advertisement joined or left an open listing. Optional: an endpoint gets it only when it subscribes to it. Leave it out if you don't track which providers advertise a home.",
+        "examples": [
+          {
+            "id": "3f6d8a52-91c4-4b0e-8f1a-5d2c7e9b4a10",
+            "type": "listing.sources_changed",
+            "timestamp": "2026-11-15T10:21:08.412Z",
+            "data": {
+              "listing": {
+                "id": "0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10",
+                "listingType": "for-sale",
+                "propertyType": "apartment",
+                "priceCents": "42500000",
+                "statedPriceCents": null,
+                "priceBasis": null,
+                "livingAreaM2": 92,
+                "bedrooms": 2,
+                "rooms": 3,
+                "constructionYear": 1932,
+                "registeredConstructionYear": 1931,
+                "energyLabel": "c",
+                "furnishingStatus": null,
+                "hasApplicationFee": false,
+                "state": "available",
+                "stateSince": "2026-11-08T16:04:46.864Z",
+                "statusLabel": "Beschikbaar",
+                "listedAt": "2026-11-08T16:04:46.864Z",
+                "lastSeenOnOffer": "2026-12-22",
+                "location": {
+                  "municipality": {
+                    "slug": "amsterdam-gsxxzjaz98rj",
+                    "displayName": "Amsterdam"
+                  },
+                  "locality": {
+                    "slug": "amsterdam-c7sh2t",
+                    "displayName": "Amsterdam"
+                  },
+                  "district": {
+                    "slug": "grachtengordel-west-mavt2wcj84gj",
+                    "displayName": "Grachtengordel-West"
+                  },
+                  "neighborhood": {
+                    "slug": "langestraat-e-o-jtvr6xz675kh",
+                    "displayName": "Langestraat e.o."
+                  },
+                  "postalCode": {
+                    "slug": "1015-cc-7j7dqke625ht",
+                    "displayName": "1015 CC"
+                  },
+                  "publicSpace": {
+                    "slug": "keizersgracht-9z4dabpr",
+                    "displayName": "Keizersgracht"
+                  }
+                },
+                "houseNumber": "999",
+                "houseLetter": null,
+                "houseNumberAddition": "2",
+                "propertySlug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+                "bagVerblijfsobjectId": "0363010000758545",
+                "images": [
+                  {
+                    "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
+                  },
+                  {
+                    "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-2.webp"
+                  }
+                ],
+                "description": "Ruim appartement op de tweede verdieping, met uitzicht op de gracht.",
+                "geometry": {
+                  "type": "Point",
+                  "coordinates": [
+                    4.886431,
+                    52.376893
+                  ]
+                },
+                "sources": [
+                  {
+                    "providerName": "ankersmit",
+                    "url": "https://www.example.com/koop/amsterdam/appartement-keizersgracht-999-2/",
+                    "priceCents": "42500000",
+                    "listedAt": "2026-11-06T09:12:30.000Z"
+                  },
+                  {
+                    "providerName": "pararius",
+                    "url": "https://www.example.org/koopwoningen/amsterdam/keizersgracht-999-2/",
+                    "priceCents": "42500000",
+                    "listedAt": "2026-11-15T08:02:11.000Z"
+                  }
+                ],
+                "registeredEnergyLabel": {
+                  "energyClass": "b",
+                  "registeredOn": "2024-09-12",
+                  "validUntil": "2034-09-12",
+                  "buildingClass": "residential",
+                  "buildingType": "apartment",
+                  "buildingSubtype": "intermediate-middle-floor",
+                  "calculationType": "nta-8800",
+                  "calculated": {
+                    "energyDemand": 112.38,
+                    "primaryFossilEnergy": 149.32,
+                    "renewableShare": 21.4,
+                    "energyIndex": null,
+                    "thermalZoneArea": 86.5
+                  },
+                  "attribution": {
+                    "provider": "ep-online",
+                    "publisher": "Rijksdienst voor Ondernemend Nederland (RVO), EP-Online",
+                    "license": "EP-Online terms of use",
+                    "licenseUrl": "https://apikey.ep-online.nl/Home/TermsOfUse"
+                  }
+                },
+                "agencies": [
+                  {
+                    "slug": "makelaar-de-vries",
+                    "name": "Makelaar De Vries",
+                    "claimed": true
+                  }
+                ]
+              },
+              "added": [
+                {
+                  "providerName": "pararius",
+                  "url": "https://www.example.org/koopwoningen/amsterdam/keizersgracht-999-2/",
+                  "priceCents": "42500000",
+                  "listedAt": "2026-11-15T08:02:11.000Z"
+                }
+              ],
+              "removed": []
+            }
+          }
+        ]
       },
       "ListingState": {
         "type": "string",
@@ -4375,6 +6361,7 @@
                 "stateSince": "2026-11-15T10:20:31.000Z",
                 "statusLabel": "Onder bod",
                 "listedAt": "2026-11-08T16:04:46.864Z",
+                "lastSeenOnOffer": "2026-12-22",
                 "location": {
                   "municipality": {
                     "slug": "amsterdam-gsxxzjaz98rj",
@@ -4405,6 +6392,7 @@
                 "houseLetter": null,
                 "houseNumberAddition": "2",
                 "propertySlug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+                "bagVerblijfsobjectId": "0363010000758545",
                 "images": [
                   {
                     "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
@@ -4646,6 +6634,117 @@
             "error": {
               "code": "search_timeout",
               "message": "The address search took too long. Try again after Retry-After seconds"
+            }
+          }
+        ]
+      },
+      "LookupWoningrapportOrderBadRequestError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "validation_failed"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "validation_failed",
+              "message": "✖ Invalid input: expected string, received undefined\n  → at orderId"
+            }
+          }
+        ]
+      },
+      "LookupWoningrapportOrderNotFoundError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "unknown_order"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "unknown_order",
+              "message": "The order does not exist"
+            }
+          }
+        ]
+      },
+      "LookupWoningrapportOrderUnavailableError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "woningrapport_unavailable"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "woningrapport_unavailable",
+              "message": "The Woningrapport is not available right now"
             }
           }
         ]
@@ -6345,6 +8444,42 @@
               "null"
             ]
           },
+          "cadastralRelationships": {
+            "description": "Physical relationships only, never ownership evidence. Omitted on hidden homes.",
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "const": "bag-pdok-kadastralekaart",
+                "description": "Source of physical parcel links."
+              },
+              "physicalParcelIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Physical parcel identifiers only."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "physical-only",
+                  "unresolved"
+                ],
+                "description": "Whether physical links are available. More values may be added."
+              },
+              "authoritativeLinks": {
+                "type": "null",
+                "description": "No verified bulk rights source is available."
+              }
+            },
+            "required": [
+              "source",
+              "physicalParcelIds",
+              "status",
+              "authoritativeLinks"
+            ]
+          },
           "parcels": {
             "type": "array",
             "items": {
@@ -6388,7 +8523,7 @@
             "items": {
               "$ref": "#/components/schemas/ListingEpisode"
             },
-            "description": "Every time the property was on the market that Huisly knows of, newest first. Not the complete market history, and one price per listing."
+            "description": "Every time the property was on the market that Huisly knows of, newest first. Not the complete market history. Each has its last price, and `priceChanges` since 25 November 2026."
           },
           "groundLease": {
             "anyOf": [
@@ -6421,7 +8556,7 @@
                 "type": "null"
               }
             ],
-            "description": "Flood depths and heat at the property, or `null`."
+            "description": "Flood and heat figures, optional neighbourhood dashboard and regional hail estimates, or `null`. Hidden homes always return `null`."
           },
           "heatTransition": {
             "anyOf": [
@@ -6502,7 +8637,7 @@
           },
           "dataHidden": {
             "type": "boolean",
-            "description": "Whether the property's data is unavailable. If `true`, only `slug`, the house number, `location` and `geometry` are given, and every other field is `null` or empty."
+            "description": "Whether the property's data is unavailable. If `true`, only `slug`, the house number, `location` and `geometry` are given, climate is null, cadastralRelationships is omitted and all other data is null or empty."
           }
         },
         "required": [
@@ -6537,7 +8672,7 @@
           "housingCosts",
           "dataHidden"
         ],
-        "description": "A property: one address, with its registered facts, WOZ values, images, open listings, listing history and the open datasets Huisly holds for it: ground lease, foundations, flooding and heat, heat transition, the building in 3D, noise, air quality, protected areas, national monuments (rijksmonumenten) and municipal housing costs. Each dataset carries the credit its licence asks for.",
+        "description": "A property: one address, with its registered facts, WOZ values, images, open listings, listing history and the open datasets Huisly holds for it: ground lease, foundations, flooding, heat, neighbourhood indicators and regional hail, heat transition, the building in 3D, noise, air quality, protected areas, national monuments (rijksmonumenten) and municipal housing costs. Each dataset carries the credit its licence asks for.",
         "examples": [
           {
             "slug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
@@ -6649,6 +8784,7 @@
                 "stateSince": "2026-11-08T16:04:46.864Z",
                 "statusLabel": "Beschikbaar",
                 "listedAt": "2026-11-08T16:04:46.864Z",
+                "lastSeenOnOffer": "2026-12-22",
                 "location": {
                   "municipality": {
                     "slug": "amsterdam-gsxxzjaz98rj",
@@ -6679,6 +8815,7 @@
                 "houseLetter": null,
                 "houseNumberAddition": "2",
                 "propertySlug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+                "bagVerblijfsobjectId": "0363010000758545",
                 "images": [
                   {
                     "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
@@ -6742,6 +8879,14 @@
                 "listedAt": "2026-11-08T16:04:46.864Z",
                 "closedAt": null,
                 "priceCents": "42500000",
+                "firstPriceCents": null,
+                "priceChanges": [
+                  {
+                    "changedAt": "2026-12-03T09:20:11.000Z",
+                    "previousPriceCents": "43500000",
+                    "priceCents": "42500000"
+                  }
+                ],
                 "sources": [
                   {
                     "providerName": "ankersmit",
@@ -6758,6 +8903,8 @@
                 "listedAt": "2024-03-02T10:30:00.000Z",
                 "closedAt": "2024-05-14T00:00:00.000Z",
                 "priceCents": "39500000",
+                "firstPriceCents": null,
+                "priceChanges": [],
                 "sources": [
                   {
                     "providerName": "ankersmit",
@@ -7448,6 +9595,291 @@
       "PropertyClimate": {
         "type": "object",
         "properties": {
+          "dashboard": {
+            "description": "Buurtdashboard neighbourhood context when available, never personal or property characteristics.",
+            "type": "object",
+            "properties": {
+              "neighborhoodCode": {
+                "type": "string",
+                "description": "CBS neighbourhood code, 2024 boundaries."
+              },
+              "dataVersion": {
+                "type": "string",
+                "description": "Dashboard release date, YYYYMMDD."
+              },
+              "indicators": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "rainDepth and rainOver20 describe buildings after 70 mm in one hour. lowShade and shade describe building blocks on 21 June. indoorCooling, socioeconomicStatus, frailty, loneliness and rentalHomes are neighbourhood aggregates. Ignore unknown keys."
+                    },
+                    "values": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "cm0to2": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "cm2to10": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "cm10to15": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "cm15to20": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "cm20to30": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "cmOver30": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "unknown": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "pct0to30": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "pct30to45": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "pct45to55": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "pct55to70": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "pct70to100": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "description": "Use value for a single figure. rainDepth uses cm bands and unknown (share of buildings without a model result). shade uses pct bands. Null means suppressed or missing. Zero is a reported value."
+                    },
+                    "unit": {
+                      "type": "string",
+                      "description": "Percent, except for socioeconomicStatus, a signed SES-WOA score."
+                    },
+                    "sourceUrl": {
+                      "type": "string",
+                      "description": "Indicator source or map explanation. rentalHomes uses CBS KWB 85984NED for 2024."
+                    },
+                    "publisher": {
+                      "type": "string",
+                      "description": "Source and reference year."
+                    },
+                    "limitation": {
+                      "type": "string",
+                      "description": "Population, denominator and interpretation."
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "values",
+                    "unit",
+                    "sourceUrl",
+                    "publisher",
+                    "limitation"
+                  ]
+                },
+                "description": "Neighbourhood aggregates only. Never infer individual health or use for valuation."
+              },
+              "attribution": {
+                "type": "object",
+                "properties": {
+                  "publisher": {
+                    "type": "string",
+                    "description": "The publisher to credit."
+                  },
+                  "citation": {
+                    "type": "string",
+                    "description": "The credit to show with the data, as the publisher asks for it."
+                  },
+                  "license": {
+                    "type": "string",
+                    "description": "The licence the data is published under."
+                  },
+                  "licenseUrl": {
+                    "type": "string",
+                    "description": "A link to the licence; empty when the publisher states none (then `license` says so)."
+                  },
+                  "sourceUrl": {
+                    "type": "string",
+                    "description": "The page that explains the map the figures come from."
+                  }
+                },
+                "required": [
+                  "publisher",
+                  "citation",
+                  "license",
+                  "licenseUrl",
+                  "sourceUrl"
+                ]
+              }
+            },
+            "required": [
+              "neighborhoodCode",
+              "dataVersion",
+              "indicators",
+              "attribution"
+            ]
+          },
+          "hail": {
+            "description": "Annual estimates from April–October 2008–2019. The atlas describes 1 km radar estimates. Native EPSG:28992 WCS cells measure 2600 × 2650 m. Never evidence of damage to a home.",
+            "type": "object",
+            "properties": {
+              "annualPercentBySizeCm": {
+                "type": "object",
+                "properties": {
+                  "1": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "2": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "3": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "4": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "1",
+                  "2",
+                  "3",
+                  "4"
+                ],
+                "description": "Estimated annual percentage chance of hail larger than each threshold in centimetres (1, 2, 3, 4). Null means unknown."
+              },
+              "dataVersion": {
+                "type": "string",
+                "description": "Layer release date, YYYYMMDD."
+              },
+              "attribution": {
+                "type": "object",
+                "properties": {
+                  "publisher": {
+                    "type": "string",
+                    "description": "The publisher to credit."
+                  },
+                  "citation": {
+                    "type": "string",
+                    "description": "The credit to show with the data, as the publisher asks for it."
+                  },
+                  "license": {
+                    "type": "string",
+                    "description": "The licence the data is published under."
+                  },
+                  "licenseUrl": {
+                    "type": "string",
+                    "description": "A link to the licence; empty when the publisher states none (then `license` says so)."
+                  },
+                  "sourceUrl": {
+                    "type": "string",
+                    "description": "The page that explains the map the figures come from."
+                  }
+                },
+                "required": [
+                  "publisher",
+                  "citation",
+                  "license",
+                  "licenseUrl",
+                  "sourceUrl"
+                ]
+              },
+              "limitation": {
+                "type": "string",
+                "description": "Radar period, resolution and limits of the estimate."
+              }
+            },
+            "required": [
+              "annualPercentBySizeCm",
+              "dataVersion",
+              "attribution",
+              "limitation"
+            ]
+          },
           "flood": {
             "anyOf": [
               {
@@ -7717,7 +10149,7 @@
           "flood",
           "heat"
         ],
-        "description": "Flooding and heat at the property, from the Klimaateffectatlas."
+        "description": "Klimaateffectatlas flood and heat figures with optional neighbourhood dashboard and regional hail estimates. Use area figures only as context, never to infer individual health or for valuation."
       },
       "PropertyFoundationRisk": {
         "type": "object",
@@ -8165,7 +10597,7 @@
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "The listing's ID."
+            "description": "The listing's ID. The advertisements Huisly matches to one home are one listing, with up to one per provider in `sources`. A home back on the market can continue its closed listing (for example a new advertisement within 48 hours of the close) or get a new ID. To keep one record per property across listings, key it on `propertySlug` or `bagVerblijfsobjectId` (both `null` for a listing without a register address)."
           },
           "listingType": {
             "$ref": "#/components/schemas/ListingType"
@@ -8349,6 +10781,14 @@
               "2026-11-08T16:04:46.864Z"
             ]
           },
+          "lastSeenOnOffer": {
+            "description": "The day we last saw the home on offer at one of its advertisers, in Dutch time. Absent when it is not known. It is a day, not a time: it is refreshed about once a day.",
+            "examples": [
+              "2026-12-22"
+            ],
+            "type": "string",
+            "format": "date"
+          },
           "location": {
             "$ref": "#/components/schemas/ListingLocation"
           },
@@ -8383,9 +10823,19 @@
             ]
           },
           "propertySlug": {
-            "description": "The slug of the listing's property, or `null`. The property lookup takes it.",
+            "description": "The slug of the listing's property, or `null` when the listing has no register address. The property lookup takes it. It is assigned once and never changes, so every listing of the home, relistings included, has the same one: key one record per property on it.",
             "examples": [
               "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bagVerblijfsobjectId": {
+            "description": "BAG identification of the listing's property (verblijfsobject), 16 digits in a string, as the property lookup serves it, or `null` when the listing has no register address. The same for every listing of the home, relistings included. Sent on every listing since 13 December 2026; a copy of a listing taken before then has none.",
+            "examples": [
+              "0363010000758545"
             ],
             "type": [
               "string",
@@ -8425,7 +10875,7 @@
             "items": {
               "$ref": "#/components/schemas/ListingSource"
             },
-            "description": "The open advertisements, at most one per provider."
+            "description": "The open advertisements matched to this listing, at most one per provider: advertisements of one home by several providers are one listing, with each provider here."
           },
           "registeredEnergyLabel": {
             "anyOf": [
@@ -8444,6 +10894,241 @@
               "$ref": "#/components/schemas/ListingAgency"
             },
             "description": "Estate agencies with a public Huisly page, claimed ones first, at most 10."
+          },
+          "firstSeenAt": {
+            "description": "Earliest effective date of an open advertisement, from publication or first observation. Ordering still uses listedAt.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "placeOnly": {
+            "description": "Only the town or municipality is known, without a street, postcode or finer area.",
+            "type": "boolean"
+          },
+          "shortStay": {
+            "description": "Holiday-only or short rental. maxMonths is the longest stated stay in months, or null if unspecified. This is separate from the price basis.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "holiday",
+                  "short"
+                ],
+                "description": "More values may be added."
+              },
+              "maxMonths": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "maxMonths"
+            ]
+          },
+          "auction": {
+            "description": "An open auction. The starting bid is separate from the asking price. Dates include their UTC offset. onlyOffer means no regular offer. Closing does not establish a sale or outcome.",
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "house": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "startsAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "endsAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "startingBidCents": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "viewingDays": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "startsAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "endsAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "startsAt",
+                    "endsAt"
+                  ]
+                }
+              },
+              "postponed": {
+                "type": "boolean"
+              },
+              "onlyOffer": {
+                "type": "boolean"
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            },
+            "required": [
+              "url",
+              "house",
+              "startsAt",
+              "endsAt",
+              "startingBidCents",
+              "viewingDays",
+              "postponed",
+              "onlyOffer",
+              "links"
+            ]
+          },
+          "descriptions": {
+            "description": "Request include=descriptions in property lookup or send include as the string descriptions in listing search. automatic means a machine translation. A missing language is null. Available on request only.",
+            "type": "object",
+            "properties": {
+              "original": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "language": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "site",
+                      "automatic"
+                    ],
+                    "description": "More values may be added."
+                  }
+                },
+                "required": [
+                  "text",
+                  "language",
+                  "source"
+                ]
+              },
+              "nl": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "language": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "site",
+                          "automatic"
+                        ],
+                        "description": "More values may be added."
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "language",
+                      "source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "en": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "language": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "site",
+                          "automatic"
+                        ],
+                        "description": "More values may be added."
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "language",
+                      "source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "original",
+              "nl",
+              "en"
+            ]
           }
         },
         "required": [
@@ -9265,7 +11950,7 @@
                 "type": "null"
               }
             ],
-            "description": "The valued property, exactly as the property lookup returns it, or `null` for a new-build unit without a registered address."
+            "description": "The valued property without cadastralRelationships, climate.dashboard or climate.hail, or `null` for a new-build unit without a registered address."
           },
           "comparables": {
             "$ref": "#/components/schemas/SaleValuationComparables"
@@ -9452,6 +12137,7 @@
                   "stateSince": "2026-11-08T16:04:46.864Z",
                   "statusLabel": "Beschikbaar",
                   "listedAt": "2026-11-08T16:04:46.864Z",
+                  "lastSeenOnOffer": "2026-12-22",
                   "location": {
                     "municipality": {
                       "slug": "amsterdam-gsxxzjaz98rj",
@@ -9482,6 +12168,7 @@
                   "houseLetter": null,
                   "houseNumberAddition": "2",
                   "propertySlug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+                  "bagVerblijfsobjectId": "0363010000758545",
                   "images": [
                     {
                       "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
@@ -9545,6 +12232,14 @@
                   "listedAt": "2026-11-08T16:04:46.864Z",
                   "closedAt": null,
                   "priceCents": "42500000",
+                  "firstPriceCents": null,
+                  "priceChanges": [
+                    {
+                      "changedAt": "2026-12-03T09:20:11.000Z",
+                      "previousPriceCents": "43500000",
+                      "priceCents": "42500000"
+                    }
+                  ],
                   "sources": [
                     {
                       "providerName": "ankersmit",
@@ -9561,6 +12256,8 @@
                   "listedAt": "2024-03-02T10:30:00.000Z",
                   "closedAt": "2024-05-14T00:00:00.000Z",
                   "priceCents": "39500000",
+                  "firstPriceCents": null,
+                  "priceChanges": [],
                   "sources": [
                     {
                       "providerName": "ankersmit",
@@ -9918,7 +12615,7 @@
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "The listing's ID."
+            "description": "The listing's ID. The advertisements Huisly matches to one home are one listing, with up to one per provider in `sources`. A home back on the market can continue its closed listing (for example a new advertisement within 48 hours of the close) or get a new ID. To keep one record per property across listings, key it on `propertySlug` or `bagVerblijfsobjectId` (both `null` for a listing without a register address)."
           },
           "propertyType": {
             "$ref": "#/components/schemas/PropertyType"
@@ -10074,7 +12771,7 @@
             ]
           },
           "propertySlug": {
-            "description": "The slug of the listing's property, or `null`. The property lookup takes it.",
+            "description": "The slug of the listing's property, or `null` when the listing has no register address. The property lookup takes it. It is assigned once and never changes, so every listing of the home, relistings included, has the same one: key one record per property on it.",
             "examples": [
               "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz"
             ],
@@ -10621,6 +13318,17 @@
       "SearchListingsRequest": {
         "type": "object",
         "properties": {
+          "include": {
+            "description": "Add original, Dutch and English versions of available active listing descriptions. Omit for the usual response.",
+            "type": "string",
+            "const": "descriptions"
+          },
+          "listedWithinDays": {
+            "description": "Only listings first seen within this many days, using listedAt when firstSeenAt is missing.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
           "listingType": {
             "$ref": "#/components/schemas/ListingType"
           },
@@ -10726,6 +13434,7 @@
                 "stateSince": "2026-11-08T16:04:46.864Z",
                 "statusLabel": "Beschikbaar",
                 "listedAt": "2026-11-08T16:04:46.864Z",
+                "lastSeenOnOffer": "2026-12-22",
                 "location": {
                   "municipality": {
                     "slug": "amsterdam-gsxxzjaz98rj",
@@ -10756,6 +13465,7 @@
                 "houseLetter": null,
                 "houseNumberAddition": "2",
                 "propertySlug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+                "bagVerblijfsobjectId": "0363010000758545",
                 "images": [
                   {
                     "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
@@ -10837,6 +13547,7 @@
                 "stateSince": "2026-11-08T16:04:46.864Z",
                 "statusLabel": "Beschikbaar",
                 "listedAt": "2026-11-08T16:04:46.864Z",
+                "lastSeenOnOffer": "2026-12-22",
                 "location": {
                   "municipality": {
                     "slug": "amsterdam-gsxxzjaz98rj",
@@ -10867,6 +13578,7 @@
                 "houseLetter": null,
                 "houseNumberAddition": "2",
                 "propertySlug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+                "bagVerblijfsobjectId": "0363010000758545",
                 "images": [
                   {
                     "url": "https://media.huisly.nl/images/0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10-1.webp"
@@ -11086,6 +13798,489 @@
             "data": {
               "endpointId": "c1a9d5b2-6e47-4f38-9a0d-7b3e2f8c1d65"
             }
+          }
+        ]
+      },
+      "WoningrapportAddress": {
+        "type": "object",
+        "properties": {
+          "street": {
+            "description": "The street, or `null`.",
+            "examples": [
+              "Keizersgracht"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "houseNumber": {
+            "description": "The house number, or `null`.",
+            "examples": [
+              "999"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "houseLetter": {
+            "description": "The house letter, or `null`.",
+            "examples": [
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "houseNumberAddition": {
+            "description": "The house number addition, or `null`.",
+            "examples": [
+              "2"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postalCode": {
+            "description": "Four digits and two capital letters, without a space, or `null`.",
+            "examples": [
+              "1015CC"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "city": {
+            "description": "The town, or `null`.",
+            "examples": [
+              "Amsterdam"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "street",
+          "houseNumber",
+          "houseLetter",
+          "houseNumberAddition",
+          "postalCode",
+          "city"
+        ],
+        "description": "The home's address when the order was placed."
+      },
+      "WoningrapportOrder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The order's ID.",
+            "examples": [
+              "9b2f6c1e-4d8a-4f3b-a6e2-7c1d0e5f8a91"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting_payment",
+              "payment_failed",
+              "canceled",
+              "paid",
+              "needs_review",
+              "delivered",
+              "partially_delivered",
+              "refund_pending",
+              "refund_requested",
+              "refunded",
+              "refund_rejected",
+              "payment_mismatch",
+              "closed"
+            ],
+            "description": "Where the order is.\n\n- `awaiting_payment`: open `checkoutUrl` to pay. `payment_failed`: a payment attempt failed; the same checkout can still be paid.\n- `canceled`: not paid within a day, so the checkout was canceled. Place a new order.\n- `paid`: paid; Huisly is getting the report from the Kadaster, usually within minutes. `needs_review`: Huisly staff are checking the Kadaster's answer.\n- `delivered`: the report is ready. `partially_delivered`: ready, without the parts the Kadaster could not deliver (see `parts`).\n- `refund_pending`, `refund_requested`, `refunded`: Huisly issues a full refund if the Kadaster delivers no paid parts or the ownership information is invalid. `refund_rejected`: Huisly staff follow the refund up.\n- `payment_mismatch`: the payment does not match the order; Huisly staff settle it. `closed`: Huisly staff settled it.\n\nMore values may be added.",
+            "examples": [
+              "awaiting_payment"
+            ]
+          },
+          "property": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WoningrapportOrderProperty"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The home, or `null` once the order is 13 months old and its details are deleted."
+          },
+          "priceCents": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "description": "The price quoted when the order was placed, in cents: one report with Dutch VAT and the order's discount (`discountApplied`) included. It never changes. What the payment actually comes to can differ by its VAT (for example none for an EU business outside the Netherlands with a valid VAT number); the Paddle invoice states it.",
+            "examples": [
+              "896"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of `priceCents`, ISO 4217.",
+            "examples": [
+              "EUR"
+            ]
+          },
+          "discountApplied": {
+            "type": "boolean",
+            "description": "Whether the order was quoted with the subscription discount: its checkout carries it, and `priceCents` includes it. It never changes.",
+            "examples": [
+              true
+            ]
+          },
+          "checkoutUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where to pay: a Paddle checkout, which takes the payment and sends the invoice to the email entered there. Set while the order can be paid (`awaiting_payment` or `payment_failed`, for a day); `null` once it is paid or canceled.",
+            "examples": [
+              "https://www.huisly.nl/woningrapport/checkout?_ptxn=txn_01jd7x0f2m3n4p5q6r7s8t9v0w"
+            ]
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WoningrapportPart"
+            },
+            "description": "The parts requested from the Kadaster and whether each was delivered; empty until the report is made."
+          },
+          "placedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WoningrapportPlacedBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who placed the order, or `null` once the order is 13 months old."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the order was placed.",
+            "examples": [
+              "2026-11-21T09:30:00.000Z"
+            ]
+          },
+          "paidAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the payment was confirmed, or `null`.",
+            "examples": [
+              null
+            ]
+          },
+          "deliveredAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the report was made, or `null`.",
+            "examples": [
+              null
+            ]
+          },
+          "reportAvailableUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until when the PDF can be downloaded (30 days after delivery), while it can; `null` before delivery and after.",
+            "examples": [
+              null
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "property",
+          "priceCents",
+          "currency",
+          "discountApplied",
+          "checkoutUrl",
+          "parts",
+          "placedBy",
+          "createdAt",
+          "paidAt",
+          "deliveredAt",
+          "reportAvailableUntil"
+        ],
+        "description": "An order of your organization for one Woningrapport.",
+        "examples": [
+          {
+            "id": "9b2f6c1e-4d8a-4f3b-a6e2-7c1d0e5f8a91",
+            "status": "awaiting_payment",
+            "property": {
+              "slug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+              "address": {
+                "street": "Keizersgracht",
+                "houseNumber": "999",
+                "houseLetter": null,
+                "houseNumberAddition": "2",
+                "postalCode": "1015CC",
+                "city": "Amsterdam"
+              }
+            },
+            "priceCents": "896",
+            "currency": "EUR",
+            "discountApplied": true,
+            "checkoutUrl": "https://www.huisly.nl/woningrapport/checkout?_ptxn=txn_01jd7x0f2m3n4p5q6r7s8t9v0w",
+            "parts": [],
+            "placedBy": {
+              "type": "api_key",
+              "id": "7b9e1d2c-3f4a-4c5b-8d6e-1a2b3c4d5e6f"
+            },
+            "createdAt": "2026-11-21T09:30:00.000Z",
+            "paidAt": null,
+            "deliveredAt": null,
+            "reportAvailableUntil": null
+          },
+          {
+            "id": "9b2f6c1e-4d8a-4f3b-a6e2-7c1d0e5f8a91",
+            "status": "delivered",
+            "property": {
+              "slug": "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz",
+              "address": {
+                "street": "Keizersgracht",
+                "houseNumber": "999",
+                "houseLetter": null,
+                "houseNumberAddition": "2",
+                "postalCode": "1015CC",
+                "city": "Amsterdam"
+              }
+            },
+            "priceCents": "896",
+            "currency": "EUR",
+            "discountApplied": true,
+            "checkoutUrl": null,
+            "parts": [
+              {
+                "code": "rechten",
+                "paid": true,
+                "delivered": true
+              },
+              {
+                "code": "omgeving",
+                "paid": false,
+                "delivered": true
+              }
+            ],
+            "placedBy": {
+              "type": "console_user",
+              "id": "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
+            },
+            "createdAt": "2026-11-21T09:30:00.000Z",
+            "paidAt": "2026-11-21T09:34:12.000Z",
+            "deliveredAt": "2026-11-21T09:35:40.000Z",
+            "reportAvailableUntil": "2026-12-21T09:35:40.000Z"
+          }
+        ]
+      },
+      "WoningrapportOrderPagination": {
+        "type": "object",
+        "properties": {
+          "nextCursor": {
+            "description": "Send as `cursor` for the next page. `null` on the last page.",
+            "examples": [
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The page size used.",
+            "examples": [
+              20
+            ]
+          }
+        },
+        "required": [
+          "nextCursor",
+          "limit"
+        ],
+        "description": "Where the next page starts."
+      },
+      "WoningrapportOrderProperty": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "The property's slug, as the property lookup takes it.",
+            "examples": [
+              "amsterdam-keizersgracht-999-2-k8d3m2p9x4qz"
+            ]
+          },
+          "address": {
+            "$ref": "#/components/schemas/WoningrapportAddress"
+          }
+        },
+        "required": [
+          "slug",
+          "address"
+        ],
+        "description": "The home the report is about."
+      },
+      "WoningrapportPart": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The Kadaster product of the part.",
+            "examples": [
+              "rechten"
+            ]
+          },
+          "paid": {
+            "type": "boolean",
+            "description": "Whether the part is one the price pays for."
+          },
+          "delivered": {
+            "type": "boolean",
+            "description": "Whether the Kadaster delivered it."
+          }
+        },
+        "required": [
+          "code",
+          "paid",
+          "delivered"
+        ],
+        "description": "One part of the report, as requested from the Kadaster."
+      },
+      "WoningrapportPlacedBy": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "api_key",
+              "console_user"
+            ],
+            "description": "Who placed the order: `api_key`, an API key of your organization; `console_user`, a member in the console. More values may be added.",
+            "examples": [
+              "api_key"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The API key's ID, or the member's user ID.",
+            "examples": [
+              "7b9e1d2c-3f4a-4c5b-8d6e-1a2b3c4d5e6f"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "description": "Who placed the order."
+      },
+      "WoningrapportPrice": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "The currency of the amounts, ISO 4217.",
+            "examples": [
+              "EUR"
+            ]
+          },
+          "priceCents": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "description": "The price of one report, VAT included, in cents: what a consumer pays on huisly.nl.",
+            "examples": [
+              "995"
+            ]
+          },
+          "businessPriceCents": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "description": "What your organization pays for one report now, VAT included, in cents: `priceCents` less the discount when `discountApplies`, otherwise `priceCents`. A quote for a buyer in the Netherlands: the `priceCents` of an order placed now, which is what its checkout carries, can differ from it by a cent, and is the one that counts.",
+            "examples": [
+              "896"
+            ]
+          },
+          "discountPercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The discount for an organization with an active subscription: a Data API plan that is active or in its trial (not one past due, paused or canceled), or a paid Makelaar plan in good standing, including the short grace period while a renewal payment is retried, in percent; `0` when Huisly offers none right now.",
+            "examples": [
+              10
+            ]
+          },
+          "discountApplies": {
+            "type": "boolean",
+            "description": "Whether your organization gets the discount on an order it places now: it has an active subscription: a Data API plan that is active or in its trial (not one past due, paused or canceled), or a paid Makelaar plan in good standing, including the short grace period while a renewal payment is retried, and the discount is offered. An order keeps the price it was placed at.",
+            "examples": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "currency",
+          "priceCents",
+          "businessPriceCents",
+          "discountPercent",
+          "discountApplies"
+        ],
+        "description": "The price of a Woningrapport for your organization.",
+        "examples": [
+          {
+            "currency": "EUR",
+            "priceCents": "995",
+            "businessPriceCents": "896",
+            "discountPercent": 10,
+            "discountApplies": true
+          },
+          {
+            "currency": "EUR",
+            "priceCents": "995",
+            "businessPriceCents": "995",
+            "discountPercent": 10,
+            "discountApplies": false
           }
         ]
       },

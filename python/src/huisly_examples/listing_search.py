@@ -75,6 +75,12 @@ def build_search(
     property_types: Sequence[PropertyType] = (),
     min_price_eur: int | None = None,
     max_price_eur: int | None = None,
+    *,
+    descriptions: bool = False,
+    only_auctions: bool = False,
+    exclude_auctions: bool = False,
+    exclude_short_stay: bool = False,
+    listed_within_days: int | None = None,
 ) -> dict[str, Any]:
     """The request body. Prices go to the API in euro cents, as strings."""
     filters: dict[str, Any] = {}
@@ -89,6 +95,16 @@ def build_search(
         "places": [{"type": "municipality", "slug": municipality["slug"]}],
         "limit": PAGE_SIZE,
     }
+    if descriptions:
+        search["include"] = "descriptions"
+    if listed_within_days is not None:
+        search["listedWithinDays"] = listed_within_days
+    if only_auctions:
+        filters["onlyAuctions"] = True
+    if exclude_auctions:
+        filters["excludeAuctions"] = True
+    if exclude_short_stay:
+        filters["excludeShortStay"] = True
     if filters:
         search["filters"] = filters
     return search
@@ -206,6 +222,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--min-price", type=_euros_arg, help="euros (monthly rent for rentals)")
     parser.add_argument("--max-price", type=_euros_arg, help="euros (monthly rent for rentals)")
+    parser.add_argument("--descriptions", action="store_true")
+    parser.add_argument("--only-auctions", action="store_true")
+    parser.add_argument("--exclude-auctions", action="store_true")
+    parser.add_argument("--exclude-short-stay", action="store_true")
+    parser.add_argument("--listed-within-days", type=int, choices=range(1, 366), metavar="DAYS")
     parser.add_argument("--max-pages", type=int, default=5)
     parser.add_argument("--pause", type=float, default=1.0, help="seconds between pages")
     parser.add_argument("--out", default="listings", help="writes OUT.csv and OUT.json")
@@ -227,7 +248,16 @@ def main(argv: list[str] | None = None) -> int:
         client = HuislyClient.from_env()
         municipality = find_municipality(client, args.municipality)
         search = build_search(
-            municipality, args.type, args.property_type, args.min_price, args.max_price
+            municipality,
+            args.type,
+            args.property_type,
+            args.min_price,
+            args.max_price,
+            descriptions=args.descriptions,
+            only_auctions=args.only_auctions,
+            exclude_auctions=args.exclude_auctions,
+            exclude_short_stay=args.exclude_short_stay,
+            listed_within_days=args.listed_within_days,
         )
         result = search_listings(client, search, args.max_pages, args.pause)
         searched_at = datetime.now(UTC).isoformat(timespec="seconds")

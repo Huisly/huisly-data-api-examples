@@ -9,6 +9,17 @@ const utrecht = { slug: "utrecht-u2z6p8b4cq1n", displayName: "Utrecht" };
 const firstListing = () => fixture<SearchListingsResponse>("listings-page-1").data[0] as Listing;
 
 describe("listing search", () => {
+	it("opts into versions and filters without changing the sale type", () => {
+		const search = buildSearch(utrecht, "for-sale", {
+			descriptions: true,
+			onlyAuctions: true,
+			listedWithinDays: 5,
+		});
+		assert.deepEqual(search.filters, { onlyAuctions: true });
+		assert.equal(search.include, "descriptions");
+		assert.equal(search.listedWithinDays, 5);
+		assert.ok(specSchema("SearchListingsRequest")(search));
+	});
 	it("builds a search the spec accepts", () => {
 		const search = buildSearch(utrecht, "for-rent", {
 			propertyTypes: ["apartment", "house", "apartment"],

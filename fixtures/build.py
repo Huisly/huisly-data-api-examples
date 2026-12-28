@@ -30,14 +30,18 @@ def example(schema: str, index: int = 0) -> Any:
 
 def write(name: str, schema: str, body: Any) -> None:
     INDEX[name] = schema
-    (ROOT / f"{name}.json").write_text(json.dumps(body, indent=2, ensure_ascii=False) + "\n")
+    (ROOT / f"{name}.json").write_text(
+        json.dumps(body, indent=2, ensure_ascii=False) + "\n"
+    )
 
 
 def place(slug: str, name: str) -> dict[str, str]:
     return {"slug": slug, "displayName": name}
 
 
-def listing(listing_id: str, property_slug: str | None, district: dict[str, str] | None) -> Any:
+def listing(
+    listing_id: str, property_slug: str | None, district: dict[str, str] | None
+) -> Any:
     item = example("SearchListingsResponse")["data"][0]
     item["id"] = listing_id
     item["propertySlug"] = property_slug
@@ -66,7 +70,11 @@ def main() -> None:
     ]
     write("property-several-woz", "Property", several)
 
-    write("error-ambiguous-address", "AmbiguousAddressError", example("AmbiguousAddressError"))
+    write(
+        "error-ambiguous-address",
+        "AmbiguousAddressError",
+        example("AmbiguousAddressError"),
+    )
     write(
         "error-unknown-address",
         "LookupPropertyBadRequestError",
@@ -91,7 +99,9 @@ def main() -> None:
             west,
         ),
         listing(
-            "1c8d8b9f-5a4f-4b62-8b4a-3a2e4a6d7b21", "amsterdam-keizersgracht-997-k8d3m2p9x4qy", west
+            "1c8d8b9f-5a4f-4b62-8b4a-3a2e4a6d7b21",
+            "amsterdam-keizersgracht-997-k8d3m2p9x4qy",
+            west,
         ),
         listing(
             "2d9e9c0a-6b5a-4c73-9c5b-4b3f5b7e8c32",
@@ -99,7 +109,24 @@ def main() -> None:
             jordaan,
         ),
     ]
-    page["pagination"] = {"nextCursor": "eyJsaXN0ZWRBdCI6IjIwMjYtMTEtMDgifQ", "limit": 3}
+    page["pagination"] = {
+        "nextCursor": "eyJsaXN0ZWRBdCI6IjIwMjYtMTEtMDgifQ",
+        "limit": 3,
+    }
+    home = page["data"][0]
+    home["firstSeenAt"] = home["listedAt"]
+    home["sources"][0]["hasApplicationFee"] = False
+    home["auction"] = {
+        "url": "https://example.org/auction/12",
+        "links": ["https://example.org/auction/12"],
+        "startsAt": "2027-01-21T11:00:00+01:00",
+        "endsAt": None,
+        "house": None,
+        "startingBidCents": "30000000",
+        "viewingDays": [],
+        "postponed": False,
+        "onlyOffer": False,
+    }
     write("listings-page-1", "SearchListingsResponse", page)
 
     last = example("SearchListingsResponse")
@@ -146,7 +173,9 @@ def main() -> None:
         example("LookupSaleValuationBadRequestError", 1),
     )
 
-    write("webhook-listing-created", "ListingCreatedEvent", example("ListingCreatedEvent"))
+    write(
+        "webhook-listing-created", "ListingCreatedEvent", example("ListingCreatedEvent")
+    )
     write("webhook-ping", "WebhookPingEvent", example("WebhookPingEvent"))
 
     (ROOT / "index.json").write_text(json.dumps(INDEX, indent=2, sort_keys=True) + "\n")
