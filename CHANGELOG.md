@@ -2,6 +2,10 @@
 
 Each version's section here becomes the notes of its GitHub release.
 
+## Unreleased
+
+- Added optional auction, rental duration and listing age filters and description versions to both listing examples. Updated the reference snapshot and fixtures.
+
 ## [0.1.0] - 2026-12-12
 
 The first release. Every example runs in TypeScript (Node 24.2+) and Python (3.12+) on the standard
