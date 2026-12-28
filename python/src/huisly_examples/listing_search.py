@@ -27,7 +27,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any, Literal, get_args
 
 from huisly_examples.client import HuislyApiError, HuislyClient
 from huisly_examples.models import (
@@ -80,6 +80,7 @@ def build_search(
     only_auctions: bool = False,
     exclude_auctions: bool = False,
     exclude_short_stay: bool = False,
+    offered_on: Literal["funda", "pararius"] | None = None,
     listed_within_days: int | None = None,
 ) -> dict[str, Any]:
     """The request body. Prices go to the API in euro cents, as strings."""
@@ -97,6 +98,8 @@ def build_search(
     }
     if descriptions:
         search["include"] = "descriptions"
+    if offered_on is not None:
+        search["offeredOn"] = offered_on
     if listed_within_days is not None:
         search["listedWithinDays"] = listed_within_days
     if only_auctions:
@@ -226,6 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--only-auctions", action="store_true")
     parser.add_argument("--exclude-auctions", action="store_true")
     parser.add_argument("--exclude-short-stay", action="store_true")
+    parser.add_argument("--offered-on", choices=("funda", "pararius"))
     parser.add_argument("--listed-within-days", type=int, choices=range(1, 366), metavar="DAYS")
     parser.add_argument("--max-pages", type=int, default=5)
     parser.add_argument("--pause", type=float, default=1.0, help="seconds between pages")
@@ -257,6 +261,7 @@ def main(argv: list[str] | None = None) -> int:
             only_auctions=args.only_auctions,
             exclude_auctions=args.exclude_auctions,
             exclude_short_stay=args.exclude_short_stay,
+            offered_on=args.offered_on,
             listed_within_days=args.listed_within_days,
         )
         result = search_listings(client, search, args.max_pages, args.pause)

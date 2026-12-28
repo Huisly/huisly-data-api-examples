@@ -13892,6 +13892,17 @@
       "SearchListingsRequest": {
         "type": "object",
         "properties": {
+          "offeredOn": {
+            "description": "Only homes with an open advertisement on this site, using the lowercase providerName in sources. Choose one site. Homes may also appear elsewhere. This search excludes listings linked to withheld providers. Omit for the usual search. Keep this value when paging. Huisly is independent of Funda and Pararius.",
+            "examples": [
+              "funda"
+            ],
+            "type": "string",
+            "enum": [
+              "funda",
+              "pararius"
+            ]
+          },
           "include": {
             "description": "Add original, Dutch and English versions of available active listing descriptions. Omit for the usual response.",
             "type": "string",

@@ -13,10 +13,12 @@ describe("listing search", () => {
 		const search = buildSearch(utrecht, "for-sale", {
 			descriptions: true,
 			onlyAuctions: true,
+			offeredOn: "funda",
 			listedWithinDays: 5,
 		});
 		assert.deepEqual(search.filters, { onlyAuctions: true });
 		assert.equal(search.include, "descriptions");
+		assert.equal(search.offeredOn, "funda");
 		assert.equal(search.listedWithinDays, 5);
 		assert.ok(specSchema("SearchListingsRequest")(search));
 	});

@@ -36,16 +36,23 @@ def test_builds_a_search_the_spec_accepts() -> None:
 
 def test_optional_versions_and_stays() -> None:
     search = build_search(
-        UTRECHT, "for-rent", descriptions=True, exclude_short_stay=True, listed_within_days=7
+        UTRECHT,
+        "for-rent",
+        descriptions=True,
+        exclude_short_stay=True,
+        offered_on="pararius",
+        listed_within_days=7,
     )
     assert search["filters"] == {"excludeShortStay": True}
     assert search["include"] == "descriptions"
+    assert search["offeredOn"] == "pararius"
     assert search["listedWithinDays"] == 7
     assert validator("SearchListingsRequest").is_valid(search)
 
 
 def test_leaves_filters_out_when_none_are_given() -> None:
     search = build_search(UTRECHT, "for-sale")
+    assert "offeredOn" not in search
     assert "filters" not in search
     assert validator("SearchListingsRequest").is_valid(search)
 
