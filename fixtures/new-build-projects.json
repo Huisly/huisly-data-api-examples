@@ -1,0 +1,56 @@
+{
+  "data": [
+    {
+      "slug": "garden-park",
+      "name": "Garden Park",
+      "city": "Amsterdam",
+      "localitySlug": null,
+      "status": "on-sale",
+      "listedAt": "2026-11-15T10:00:00Z",
+      "sourceUrl": "https://example.com/garden-park",
+      "hasSale": true,
+      "hasRent": false,
+      "salePriceCents": {
+        "min": "41500000",
+        "max": "48500000"
+      },
+      "monthlyRentCents": {
+        "min": null,
+        "max": null
+      },
+      "unitsTotal": 12,
+      "unitsAvailable": 8,
+      "unitsUnderOption": 2,
+      "unitsSold": 2,
+      "deliveryYear": 2028,
+      "deliveryQuarter": 2,
+      "propertyTypes": [
+        "house"
+      ],
+      "unitTypes": [
+        {
+          "name": "Garden house",
+          "propertyType": "house",
+          "unitsTotal": 12,
+          "unitsAvailable": 8,
+          "priceCents": {
+            "min": "41500000",
+            "max": "48500000"
+          },
+          "livingAreaM2": {
+            "min": 90,
+            "max": 110
+          },
+          "bedrooms": {
+            "min": 2,
+            "max": 3
+          }
+        }
+      ]
+    }
+  ],
+  "pagination": {
+    "limit": 20,
+    "nextCursor": null
+  }
+}

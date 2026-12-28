@@ -4,6 +4,8 @@ Each version's section here becomes the notes of its GitHub release.
 
 ## Unreleased
 
+- Added TypeScript and Python examples for new-build projects, with a sample response including unit types.
+
 - Added optional auction, rental duration and listing age filters and description versions to both listing examples. Updated the reference snapshot and fixtures.
 
 ## [0.1.0] - 2026-12-12

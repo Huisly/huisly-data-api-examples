@@ -48,6 +48,42 @@ def listing(listing_id: str, property_slug: str | None, district: dict[str, str]
 
 
 def main() -> None:
+    page = example("NewBuildProjectsResponse")
+    price = {"min": "41500000", "max": "48500000"}
+    page["data"] = [
+        {
+            "slug": "garden-park",
+            "name": "Garden Park",
+            "city": "Amsterdam",
+            "localitySlug": None,
+            "status": "on-sale",
+            "listedAt": "2026-11-15T10:00:00Z",
+            "sourceUrl": "https://example.com/garden-park",
+            "hasSale": True,
+            "hasRent": False,
+            "salePriceCents": price,
+            "monthlyRentCents": {"min": None, "max": None},
+            "unitsTotal": 12,
+            "unitsAvailable": 8,
+            "unitsUnderOption": 2,
+            "unitsSold": 2,
+            "deliveryYear": 2028,
+            "deliveryQuarter": 2,
+            "propertyTypes": ["house"],
+            "unitTypes": [
+                {
+                    "name": "Garden house",
+                    "propertyType": "house",
+                    "unitsTotal": 12,
+                    "unitsAvailable": 8,
+                    "priceCents": price,
+                    "livingAreaM2": {"min": 90, "max": 110},
+                    "bedrooms": {"min": 2, "max": 3},
+                }
+            ],
+        }
+    ]
+    write("new-build-projects", "NewBuildProjectsResponse", page)
     write("places-search", "SearchPlacesResponse", example("SearchPlacesResponse"))
 
     found = example("Property")
