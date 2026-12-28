@@ -9,6 +9,7 @@ dependencies = []
 
 [project.scripts]
 address-check = "huisly_examples.address_check:main"
+new-build-projects = "huisly_examples.new_build_projects:main"
 listing-search = "huisly_examples.listing_search:main"
 place-figures = "huisly_examples.place_figures:main"
 sale-estimate = "huisly_examples.sale_estimate:main"

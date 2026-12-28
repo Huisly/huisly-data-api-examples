@@ -3,7 +3,7 @@
   "info": {
     "title": "Huisly Data API",
     "version": "1",
-    "description": "Dutch housing data as JSON: open listings, properties and neighbourhood figures.\n\nBase URL: `https://api.huisly.nl`.\n## Quick start\n\n1. **Get an API key.** In the [console](https://www.huisly.nl/business), sign in (we email you a code), create an organization, claim the free trial credits on *Home* (or choose a plan under *Billing*), and create a key under *API keys*. The key is shown once.\n2. **Make your first call.** This one is free.\n\n```bash\ncurl \"https://api.huisly.nl/data/v1/places/search?q=Amsterdam\" \\\n  -H \"X-API-Key: YOUR_API_KEY\"\n```\n\n3. **Read the response** (shortened). Each place has a `type` and a `slug`, which name it in other calls.\n\n```json\n{\n  \"data\": [\n    {\n      \"type\": \"locality\",\n      \"slug\": \"amsterdam-c7sh2t\",\n      \"displayName\": \"Amsterdam\",\n      \"parent\": null\n    },\n    {\n      \"type\": \"municipality\",\n      \"slug\": \"amsterdam-gsxxzjaz98rj\",\n      \"displayName\": \"Amsterdam\",\n      \"parent\": null\n    }\n  ]\n}\n```\n\nThen search the listings for sale in the municipality (1 credit):\n\n```bash\ncurl \"https://api.huisly.nl/data/v1/listings/search\" \\\n  -H \"X-API-Key: YOUR_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"listingType\": \"for-sale\", \"places\": [{\"type\": \"municipality\", \"slug\": \"amsterdam-gsxxzjaz98rj\"}], \"limit\": 5}'\n```\n\nRunnable examples in TypeScript and Python (an address check and open listings per district as CSV, and a webhook receiver) are in the [examples repository](https://github.com/Huisly/huisly-data-api-examples).\n\n## Authentication\n\nSend your API key in the `X-API-Key` header of every request. Keys start with `huis_live_`. Keep them on your server.\n\n## Credits\n\n| Operation | Request | Cost |\n| --- | --- | --- |\n| Check the balance | `GET /data/v1/balance` | Free |\n| Find places | `GET /data/v1/places/search` | Free |\n| Find addresses | `GET /data/v1/addresses/search` | Free |\n| Search listings | `POST /data/v1/listings/search` | 1 credit |\n| Look up a property | `GET /data/v1/properties/lookup` | 2 credits |\n| Get place figures | `GET /data/v1/places/insights` | 2 credits |\n| Look up a sale estimate | `GET /data/v1/valuations/lookup` | 3 credits |\n| Get the Woningrapport price | `GET /data/v1/woningrapports/price` | Free |\n| Order a Woningrapport | `POST /data/v1/woningrapports/orders` | No credits; a report is paid by checkout |\n| List Woningrapport orders | `GET /data/v1/woningrapports/orders` | Free |\n| Look up a Woningrapport order | `GET /data/v1/woningrapports/orders/lookup` | Free |\n| Download a Woningrapport | `GET /data/v1/woningrapports/pdf` | Free |\n\n- Only successful (2xx) requests are charged.\n- A plan adds its credits each paid month, and unused credits expire at the end of it. See the [pricing page](https://www.huisly.nl/data/pricing).\n- `GET /data/v1/balance` returns your balance. Usage and the request log are in the console. The balance can lag a moment and dip slightly below zero, which the next month's credits cover.\n\n## Rate limits\n\nEach API key has a limit per minute, free requests included. Past it, a request gets a 429 `rate_limited` with a `Retry-After` header: the seconds to wait. It costs nothing.\n\n## Pagination\n\nThe listing search pages: 20 listings by default, up to 50 with `limit`. Send `pagination.nextCursor` as `cursor`, with the same search, until it is `null`. Each page costs 1 credit. The list of Woningrapport orders pages the same way, for free.\n\n## Errors\n\nThe body is always `{ \"error\": { \"code\": \"...\", \"message\": \"...\" } }`. Branch on `code`, not `message`.\n\n| Status | Meaning | What to do |\n| --- | --- | --- |\n| 400 | Invalid request | Fix it. Each operation lists its codes. |\n| 401 | Missing, unknown or revoked key | Check the key. |\n| 402 | Not enough credits | Add credits. |\n| 404 | No such path or method, or no such item (`unknown_order`) | Check the URL and the ID. |\n| 409 | Several matches | Narrow the request. |\n| 429 | Too many requests | Wait for `Retry-After`. |\n| 5xx | Server error, or unavailable for now (503) | Try again later. It costs nothing. |\n\nAccepted requests have an `X-Request-Id` header. Quote it to support.\n\n## Data formats\n\n- Prices are euro cents in a string: `\"42500000\"` is €425,000. WOZ values and place figures in euros are numbers.\n- Areas are in square metres, timestamps are RFC 3339 in UTC.\n- `null` means unknown. A required field is never left out; an optional one is marked so in its schema.\n- Examples are sample data.\n\n## Data and licences\n\n- Property facts come from the BAG, the Kadaster and EP-Online (RVO). Listing text, images and prices come from the providers, named on each advertisement.\n- Place figures need credit: CBS, EP-Online (RVO), the Ministry of the Interior and Kingdom Relations (Leefbaarometer) and the police via CBS (crime). Show the response's `attribution` wherever you republish them. A registered energy label carries its own.\n\n## Woningrapport\n\nOrder a PDF about one home, including ownership and sale information from the Kadaster. Your organization pays through Paddle. These API calls cost no credits. Set `HUISLY_API_KEY` on your server. The examples use an invented address and order ID.\n\n### Check the price\n\n```bash\nbase=https://api.huisly.nl/data/v1/woningrapports\ncurl \"$base/price\" -H \"X-API-Key: $HUISLY_API_KEY\"\n```\n\nShow `businessPriceCents` in `currency` to the buyer. For example, `\"995\"` in EUR means €9.95 including Dutch VAT. This amount already includes any subscriber discount. Check `discountApplies` before showing a saving. The final VAT depends on the billing details at checkout.\n\n### Choose the home\n\nFind the current Business Terms version in the `termsVersion` field of **Order a Woningrapport** below. Send the version your organization accepts. Include `houseLetter` and `houseNumberAddition` separately when present.\n\n```bash\ncurl \"$base/orders\" -H \"X-API-Key: $HUISLY_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\n       \"postalCode\":\"1015CC\",\"houseNumber\":\"999\",\n       \"termsVersion\":\"business-2026-12-28\"\n     }'\n```\n\n**409 `ambiguous_address`** means several homes match. No order was placed. Show the buyer each entry in `error.details.candidates`, using its `address` when available or its letter and addition. If the buyer can identify the home, send its `propertySlug` as `slug` in place of all address fields. Never pick the first match automatically.\n\n```bash\ncurl \"$base/orders\" -H \"X-API-Key: $HUISLY_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\n       \"slug\":\"amsterdam-keizersgracht-999-2-k8d3m2p9x4qz\",\n       \"termsVersion\":\"business-2026-12-28\"\n     }'\n```\n\nFor `unknown_address` or `unknown_property`, check the input. For `property_unavailable`, stop. This can happen when several apartment rights share one address and Huisly cannot establish which one to report on. For `terms_version_unknown`, check the accepted Business Terms version.\n\n### Pay and track the order\n\nSave the returned `id`. Confirm `property.address`, `priceCents` and `currency` with the buyer before opening `checkoutUrl` in a browser. An unpaid checkout expires after a day. If the link is null, check the status. Payment may already be underway.\n\nReplace the sample ID with the saved ID. Check the status **at most once a minute**. Each lookup counts toward your API key’s rate limit. Keep checking while waiting for payment (`awaiting_payment`) or for Huisly to obtain the report (`paid`). If you lose the ID, list the organization's recent orders with `GET /data/v1/woningrapports/orders`.\n\n```bash\nid=9b2f6c1e-4d8a-4f3b-a6e2-7c1d0e5f8a91\ncurl \"$base/orders/lookup?orderId=$id\" -H \"X-API-Key: $HUISLY_API_KEY\"\n```\n\n- **`delivered` or `partially_delivered`** — check `parts` for what was delivered and download the available report.\n- **`payment_failed`** — the buyer can retry payment at the same `checkoutUrl`. Keep checking this order.\n- **`canceled`** — stop checking. Place a new order if the buyer still wants the report.\n- **`closed`** — Huisly staff have settled the order. Stop checking.\n- **`refund_pending` or `refund_requested`** — Huisly arranges a full refund if the Kadaster delivers no paid parts or the ownership information is invalid. Check back for `refunded` before treating the refund as complete.\n- **`refund_rejected`, `needs_review` or `payment_mismatch`** — contact [support](mailto:sales@huisly.nl) with the order ID and `X-Request-Id` before ordering again.\n\n### Download the PDF\n\nDownload before `reportAvailableUntil` (30 days after delivery). Use `nl` for Dutch or `en` for English.\n\n```bash\ncurl --fail-with-body \"$base/pdf?orderId=$id&language=en\" \\\n  -H \"X-API-Key: $HUISLY_API_KEY\" -o woningrapport.pdf\n```\n\nOn an HTTP error, `--fail-with-body` makes curl exit with an error and saves the error response in `woningrapport.pdf` instead of a PDF.\n\nFor 404 `report_unavailable`, check the order status and expiry. For 429, wait the number of seconds in `Retry-After`. For 503 `pdf_busy` or `request_in_progress`, retry after a few seconds.\n\n## Webhooks\n\nEvents omit descriptions in other languages. After an event, request include=descriptions in property lookup using propertySlug or repeat the listing search with include set to descriptions. Translations may be available later.\n\nBe told when a listing changes instead of polling the listing search. Add an HTTPS endpoint in the console, on port 443 or 8443 and a public host name, and Huisly sends it a `POST` with a JSON body for each event. Webhooks are for every organization with credits, with or without a paid Data API plan, so your free trial credits can be spent on them. An endpoint can limit its listing events by listing type, places and filters, as in the listing search.\n\n### Events\n\n- `listing.created`: a new listing\n- `listing.closed`: a listing closed\n- `listing.reopened`: a listing reopened\n- `listing.price_changed`: a listing's price changed\n- `listing.state_changed`: a listing's state changed\n- `listing.sources_changed`: a listing's advertisements changed\n- `credits.low`: credits are running low\n- `credits.exhausted`: credits are used up\n- `webhook.ping`: a test event\n\nAdvertisements of one home by several providers are one listing, with up to one open advertisement per provider in `sources`, so the listing events are about the listing, not repeated per provider. `listing.sources_changed` is optional: an endpoint gets it only when you choose it, for when you track which providers advertise a home. Leave it out if you don't.\n\nA home back on the market can continue its closed listing (`listing.reopened`) or be a new listing, with a new `id` and a `listing.created` event. To keep one record per property across listings, key it on the listing's `propertySlug` or `bagVerblijfsobjectId`, which stay the same for every listing of the home; both are `null` for a listing without a register address, which has no property to key on.\n\nSometimes two listings turn out to be one home. One of them then closes, and its `listing.closed` event names the listing that has its advertisements now in `mergedIntoListingId`: replace the closed listing with that one instead of taking the home off the market.\n\n`listing.price_changed` tells only price changes Huisly is sure of, by the same rules as `priceChanges` in the property lookup: an advertisement that changed its own price. You get no event when the listing's price moves for another reason, such as a switch to another advertisement, a correction by Huisly, an implausible jump, a price on request, or a website Huisly cannot read reliably at the moment. When a price goes back within 30 days, you can have had an event for the first change and get none for the return, and an event that still waits is dropped when Huisly is no longer sure of its change. So don't add the changes up, and don't take the price now from an event: it shows the listing as it was when the event was queued. Read the price now from the listing search.\n\nEvery body has an `id`, a `type`, a `timestamp` (when it happened) and `data`. A listing event has `data.listing`: the listing as the listing search serves it, as it is when the delivery is queued. The account events have `data: { balance, lowMark }`. Ignore fields and event types you don't know.\n\n```json\n{\n  \"id\": \"3f6d8a52-91c4-4b0e-8f1a-5d2c7e9b4a10\",\n  \"type\": \"listing.price_changed\",\n  \"timestamp\": \"2026-11-15T10:21:08.412Z\",\n  \"data\": {\n    \"listing\": { \"id\": \"0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10\", \"priceCents\": \"42500000\", \"...\": \"the listing, as in the listing search\" },\n    \"previousPriceCents\": \"43500000\",\n    \"priceCents\": \"42500000\"\n  }\n}\n```\n\n### Pricing\n\n- Listing events cost 1 credit per started block of 10 events per organization, charged when the block starts. An event counts once, however many endpoints get it and however often it is retried, and it stays charged if it is never delivered.\n- Tests (`webhook.ping`) and account events (`credits.low`, `credits.exhausted`) are free.\n- Free trial credits and top-ups pay for webhook events like any other credits. An organization that never had credits has no webhooks until it claims its trial credits or tops up.\n- Without credits, listing events wait up to 72 hours, then expire undelivered.\n- `credits.low` is sent when your balance falls below 10% of the paid plan's monthly credits (without a plan, of your latest credit grant), and `credits.exhausted` when it is below one credit. Each is sent again only after the balance has been back above the low mark.\n\n### Verifying the signature\n\nEvery request has the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`, as in [Standard Webhooks](https://www.standardwebhooks.com). Check the signature before you trust a request. The endpoint's secret (`whsec_` and base64) is shown once. The signature is the base64 HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>`, keyed with the bytes of the base64 after `whsec_`. Use the raw body, reject a timestamp more than 5 minutes from your clock, and accept the request if any signature matches: for 24 hours after you rotate a secret, the header has two.\n\n```javascript\nconst { createHmac, timingSafeEqual } = require(\"node:crypto\");\n\n// secret: \"whsec_...\". headers: the request's headers, lower case. rawBody: the body as received.\nfunction verifyWebhook(secret, headers, rawBody) {\n  const id = headers[\"webhook-id\"], timestamp = headers[\"webhook-timestamp\"];\n  if (!(Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300)) throw new Error(\"The timestamp is too far from now\");\n  const key = Buffer.from(secret.slice(\"whsec_\".length), \"base64\");\n  const expected = createHmac(\"sha256\", key).update(id + \".\" + timestamp + \".\").update(rawBody).digest();\n  const matches = (headers[\"webhook-signature\"] ?? \"\").split(\" \").some((candidate) => {\n    const [version, signature] = candidate.split(\",\");\n    const actual = Buffer.from(signature ?? \"\", \"base64\");\n    return version === \"v1\" && actual.length === expected.length && timingSafeEqual(actual, expected);\n  });\n  if (!matches) throw new Error(\"No signature matches\");\n  return JSON.parse(rawBody.toString());\n}\n```\n\nA complete receiver in TypeScript and Python, with tests against the Standard Webhooks test vector, is in the [examples repository](https://github.com/Huisly/huisly-data-api-examples).\n\n### Retries and idempotency\n\n- Reply with any 2xx status within 15 seconds, before slow work. The response body is not read.\n- Delivery is at least once and not in order. Dedupe on `webhook-id`, and keep the newest of two events of one listing by `timestamp`.\n- Anything else (another status, a timeout, a failed connection, a redirect) is tried again after 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, 10 hours, 14 hours, 20 hours, 24 hours, then given up, after about 3 days.\n- A 410 disables the endpoint and drops its queued events.\n\n## Compatibility and versions\n\n`/data/v1` is the only version, and it only grows. Ignore response fields you don't know, treat unknown enum values (error codes too) as unknown, and handle other status codes by class (4xx, 5xx). An unknown request field is a 400.\n\n### Changelog\n\n- **2026-12-28**: Search and active listings can show auction and short stay details, firstSeenAt, placeOnly and application fees by source. Search accepts onlyAuctions, excludeAuctions and excludeShortStay in filters and listedWithinDays at the top level. Request descriptions with include on search or property lookup.\n- **2026-12-28**: The current version of the Business Terms you accept with an order is `business-2026-12-28`. Send it as `termsVersion`; `business-2026-11-21` is still accepted.\n- **2026-12-24**: `listing.price_changed` is sent only for price changes Huisly is sure of, by the same rules as `priceChanges` in the property lookup. Before, it was also sent when a listing's price moved because another advertisement took over or a price became known. Events already sent are not sent again.\n- **2026-12-24**: Each entry of a property's `listingHistory` can have `priceChanges`, the dated changes of its asking price Huisly is sure of, since 25 November 2026, and `firstPriceCents`, its first asking price where Huisly knows it. Both are optional; a lookup costs the same.\n- **2026-12-13**: A listing has `bagVerblijfsobjectId`, the BAG identification of its property, or `null` without a register address; a copy of a listing taken before this change has none. It and `propertySlug` stay the same for every listing of a home, so you can keep one record per property when a home is relisted under a new listing `id`.\n- **2026-12-13**: A new, optional webhook event, `listing.sources_changed`: a provider's advertisement joined or left an open listing, with the `added` and `removed` advertisements. Endpoints get it only when they subscribe to it; nothing changes for those that don't.\n- **2026-12-11**: Each candidate of a `409 ambiguous_address` can carry `address` (street, house number, letter, addition, postal code and town), so you can show which home each one is. Optional: treat a candidate without it as before.\n- **2026-12-11**: Reading an address (the address search, and the property and valuation lookups by address) can answer `503 search_timeout` with a `Retry-After` header when it takes too long twice in a row, most often during a moment of heavy load. Try again after that many seconds; nothing is charged. The same case was a `500` before.\n- **2026-12-11**: An order by address can also answer `503 search_timeout` with a `Retry-After` header, as the lookups by address do.\n- **2026-12-03**: A listing can include `priceWithUnknownPeriodCents`, the advertised amount in euro cents as a string when the advertisement gives a price without a known period. In this case `priceCents`, `statedPriceCents` and `priceBasis` are `null`. Other listings omit the new field.\n- **2026-11-26**: Two new nullable fields, always present: a listing has `statedPriceCents` and `priceBasis` (`per-month`, `per-year`, `per-m2-year`, `per-m2-month`, `per-room`, `fixed`, `per-m2`). They are set when the advertisement states its price on another basis than `priceCents` (for example EUR 57,000 per year, where `priceCents` stays the monthly amount), and `null` otherwise. `priceCents` is unchanged.\n- **2026-11-23**: Sale estimates cover far more homes: a new `method`, `comparables`, values a home without a usable WOZ value from the asking prices nearby, with its own measured range; a new `groundLease`, `ongoing`, marks a home valued as if its ongoing ground lease were bought off. A listing that is not a plain vacant sale no longer withholds the estimate: it is only not compared.\n- **2026-11-21**: Order the Woningrapport for a home, paid by a checkout link at the consumer price less a discount for subscribers, and download it as a PDF in Dutch or English (`/data/v1/woningrapports/...`). The PDF is the first response that isn't JSON.\n- **2026-11-21**: Each sale estimate scenario carries its central estimate (`pointCents`) and a likely range (`likelyLowCents`, `likelyHighCents`), with `evidence.likelyCoverage`; a new `method`, `woz_comparables_and_ask`, also weighs the home's own asking price.\n- **2026-11-20**: A sale estimate costs 3 credits and also carries the property, the homes for sale nearby, the local market and its `method`.\n- **2026-11-19**: Sale valuation lookup for a property or new-build unit, subject to coverage.\n- **2026-11-16**: The credit cost of an operation is given as `x-huisly-credit-cost` in this document.\n- **2026-11-15**: Listings have `state`, `stateSince`, `statusLabel` and `registeredConstructionYear`. The listing search takes `excludeUnderOffer`.\n- **2026-11-13**: Property lookup by address, the free address search, and `crime` and `liveability` on places.\n- **2026-11-12**: Listings and properties carry more data: images, agencies, energy labels, parcels, WOZ values and listing history.\n- **2026-11-11**: A rate limit per API key.\n- **2026-11-10**: Property lookup and place insights.\n- **2026-11-08**: First version: balance, place search and listing search.\n\n## Support\n\nMail [sales@huisly.nl](mailto:sales@huisly.nl) with a question, and include the `X-Request-Id` if you have one.",
+    "description": "Dutch housing data as JSON: open listings, properties and neighbourhood figures.\n\nBase URL: `https://api.huisly.nl`.\n## Quick start\n\n1. **Get an API key.** In the [console](https://www.huisly.nl/business), sign in (we email you a code), create an organization, claim the free trial credits on *Home* (or choose a plan under *Billing*), and create a key under *API keys*. The key is shown once.\n2. **Make your first call.** This one is free.\n\n```bash\ncurl \"https://api.huisly.nl/data/v1/places/search?q=Amsterdam\" \\\n  -H \"X-API-Key: YOUR_API_KEY\"\n```\n\n3. **Read the response** (shortened). Each place has a `type` and a `slug`, which name it in other calls.\n\n```json\n{\n  \"data\": [\n    {\n      \"type\": \"locality\",\n      \"slug\": \"amsterdam-c7sh2t\",\n      \"displayName\": \"Amsterdam\",\n      \"parent\": null\n    },\n    {\n      \"type\": \"municipality\",\n      \"slug\": \"amsterdam-gsxxzjaz98rj\",\n      \"displayName\": \"Amsterdam\",\n      \"parent\": null\n    }\n  ]\n}\n```\n\nThen search the listings for sale in the municipality (1 credit):\n\n```bash\ncurl \"https://api.huisly.nl/data/v1/listings/search\" \\\n  -H \"X-API-Key: YOUR_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"listingType\": \"for-sale\", \"places\": [{\"type\": \"municipality\", \"slug\": \"amsterdam-gsxxzjaz98rj\"}], \"limit\": 5}'\n```\n\nRunnable examples in TypeScript and Python (an address check and open listings per district as CSV, and a webhook receiver) are in the [examples repository](https://github.com/Huisly/huisly-data-api-examples).\n\n## Authentication\n\nSend your API key in the `X-API-Key` header of every request. Keys start with `huis_live_`. Keep them on your server.\n\n## Credits\n\n| Operation | Request | Cost |\n| --- | --- | --- |\n| Check the balance | `GET /data/v1/balance` | Free |\n| Find places | `GET /data/v1/places/search` | Free |\n| Find addresses | `GET /data/v1/addresses/search` | Free |\n| Search listings | `POST /data/v1/listings/search` | 1 credit |\n| Look up a property | `GET /data/v1/properties/lookup` | 2 credits |\n| Get place figures | `GET /data/v1/places/insights` | 2 credits |\n| Look up a sale estimate | `GET /data/v1/valuations/lookup` | 3 credits |\n| Get the Woningrapport price | `GET /data/v1/woningrapports/price` | Free |\n| Order a Woningrapport | `POST /data/v1/woningrapports/orders` | No credits; a report is paid by checkout |\n| List Woningrapport orders | `GET /data/v1/woningrapports/orders` | Free |\n| Look up a Woningrapport order | `GET /data/v1/woningrapports/orders/lookup` | Free |\n| Download a Woningrapport | `GET /data/v1/woningrapports/pdf` | Free |\n| List new-build projects | `GET /data/v1/new-build-projects` | 1 credit |\n\n- Only successful (2xx) requests are charged.\n- A plan adds its credits each paid month, and unused credits expire at the end of it. See the [pricing page](https://www.huisly.nl/data/pricing).\n- `GET /data/v1/balance` returns your balance. Usage and the request log are in the console. The balance can lag a moment and dip slightly below zero, which the next month's credits cover.\n\n## Rate limits\n\nEach API key has a limit per minute, free requests included. Past it, a request gets a 429 `rate_limited` with a `Retry-After` header: the seconds to wait. It costs nothing.\n\n## Pagination\n\nThe listing search pages: 20 listings by default, up to 50 with `limit`. Send `pagination.nextCursor` as `cursor`, with the same search, until it is `null`. Each page costs 1 credit. The list of Woningrapport orders pages the same way, for free.\n\n## Errors\n\nThe body is always `{ \"error\": { \"code\": \"...\", \"message\": \"...\" } }`. Branch on `code`, not `message`.\n\n| Status | Meaning | What to do |\n| --- | --- | --- |\n| 400 | Invalid request | Fix it. Each operation lists its codes. |\n| 401 | Missing, unknown or revoked key | Check the key. |\n| 402 | Not enough credits | Add credits. |\n| 404 | No such path or method, or no such item (`unknown_order`) | Check the URL and the ID. |\n| 409 | Several matches | Narrow the request. |\n| 429 | Too many requests | Wait for `Retry-After`. |\n| 5xx | Server error, or unavailable for now (503) | Try again later. It costs nothing. |\n\nAccepted requests have an `X-Request-Id` header. Quote it to support.\n\n## Data formats\n\n- Prices are euro cents in a string: `\"42500000\"` is €425,000. WOZ values and place figures in euros are numbers.\n- Areas are in square metres, timestamps are RFC 3339 in UTC.\n- `null` means unknown. A required field is never left out; an optional one is marked so in its schema.\n- Examples are sample data.\n\n## Data and licences\n\n- Property facts come from the BAG, the Kadaster and EP-Online (RVO). Listing text, images and prices come from the providers, named on each advertisement.\n- Place figures need credit: CBS, EP-Online (RVO), the Ministry of the Interior and Kingdom Relations (Leefbaarometer) and the police via CBS (crime). Show the response's `attribution` wherever you republish them. A registered energy label carries its own.\n\n## Woningrapport\n\nOrder a PDF about one home, including ownership and sale information from the Kadaster. Your organization pays through Paddle. These API calls cost no credits. Set `HUISLY_API_KEY` on your server. The examples use an invented address and order ID.\n\n### Check the price\n\n```bash\nbase=https://api.huisly.nl/data/v1/woningrapports\ncurl \"$base/price\" -H \"X-API-Key: $HUISLY_API_KEY\"\n```\n\nShow `businessPriceCents` in `currency` to the buyer. For example, `\"995\"` in EUR means €9.95 including Dutch VAT. This amount already includes any subscriber discount. Check `discountApplies` before showing a saving. The final VAT depends on the billing details at checkout.\n\n### Choose the home\n\nFind the current Business Terms version in the `termsVersion` field of **Order a Woningrapport** below. Send the version your organization accepts. Include `houseLetter` and `houseNumberAddition` separately when present.\n\n```bash\ncurl \"$base/orders\" -H \"X-API-Key: $HUISLY_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\n       \"postalCode\":\"1015CC\",\"houseNumber\":\"999\",\n       \"termsVersion\":\"business-2026-12-28\"\n     }'\n```\n\n**409 `ambiguous_address`** means several homes match. No order was placed. Show the buyer each entry in `error.details.candidates`, using its `address` when available or its letter and addition. If the buyer can identify the home, send its `propertySlug` as `slug` in place of all address fields. Never pick the first match automatically.\n\n```bash\ncurl \"$base/orders\" -H \"X-API-Key: $HUISLY_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\n       \"slug\":\"amsterdam-keizersgracht-999-2-k8d3m2p9x4qz\",\n       \"termsVersion\":\"business-2026-12-28\"\n     }'\n```\n\nFor `unknown_address` or `unknown_property`, check the input. For `property_unavailable`, stop. This can happen when several apartment rights share one address and Huisly cannot establish which one to report on. For `terms_version_unknown`, check the accepted Business Terms version.\n\n### Pay and track the order\n\nSave the returned `id`. Confirm `property.address`, `priceCents` and `currency` with the buyer before opening `checkoutUrl` in a browser. An unpaid checkout expires after a day. If the link is null, check the status. Payment may already be underway.\n\nReplace the sample ID with the saved ID. Check the status **at most once a minute**. Each lookup counts toward your API key’s rate limit. Keep checking while waiting for payment (`awaiting_payment`) or for Huisly to obtain the report (`paid`). If you lose the ID, list the organization's recent orders with `GET /data/v1/woningrapports/orders`.\n\n```bash\nid=9b2f6c1e-4d8a-4f3b-a6e2-7c1d0e5f8a91\ncurl \"$base/orders/lookup?orderId=$id\" -H \"X-API-Key: $HUISLY_API_KEY\"\n```\n\n- **`delivered` or `partially_delivered`** — check `parts` for what was delivered and download the available report.\n- **`payment_failed`** — the buyer can retry payment at the same `checkoutUrl`. Keep checking this order.\n- **`canceled`** — stop checking. Place a new order if the buyer still wants the report.\n- **`closed`** — Huisly staff have settled the order. Stop checking.\n- **`refund_pending` or `refund_requested`** — Huisly arranges a full refund if the Kadaster delivers no paid parts or the ownership information is invalid. Check back for `refunded` before treating the refund as complete.\n- **`refund_rejected`, `needs_review` or `payment_mismatch`** — contact [support](mailto:sales@huisly.nl) with the order ID and `X-Request-Id` before ordering again.\n\n### Download the PDF\n\nDownload before `reportAvailableUntil` (30 days after delivery). Use `nl` for Dutch or `en` for English.\n\n```bash\ncurl --fail-with-body \"$base/pdf?orderId=$id&language=en\" \\\n  -H \"X-API-Key: $HUISLY_API_KEY\" -o woningrapport.pdf\n```\n\nOn an HTTP error, `--fail-with-body` makes curl exit with an error and saves the error response in `woningrapport.pdf` instead of a PDF.\n\nFor 404 `report_unavailable`, check the order status and expiry. For 429, wait the number of seconds in `Retry-After`. For 503 `pdf_busy` or `request_in_progress`, retry after a few seconds.\n\n## Webhooks\n\nEvents omit descriptions in other languages. After an event, request include=descriptions in property lookup using propertySlug or repeat the listing search with include set to descriptions. Translations may be available later.\n\nBe told when a listing changes instead of polling the listing search. Add an HTTPS endpoint in the console, on port 443 or 8443 and a public host name, and Huisly sends it a `POST` with a JSON body for each event. Webhooks are for every organization with credits, with or without a paid Data API plan, so your free trial credits can be spent on them. An endpoint can limit its listing events by listing type, places and filters, as in the listing search.\n\n### Events\n\n- `listing.created`: a new listing\n- `listing.closed`: a listing closed\n- `listing.reopened`: a listing reopened\n- `listing.price_changed`: a listing's price changed\n- `listing.state_changed`: a listing's state changed\n- `listing.sources_changed`: a listing's advertisements changed\n- `credits.low`: credits are running low\n- `credits.exhausted`: credits are used up\n- `webhook.ping`: a test event\n\nAdvertisements of one home by several providers are one listing, with up to one open advertisement per provider in `sources`, so the listing events are about the listing, not repeated per provider. `listing.sources_changed` is optional: an endpoint gets it only when you choose it, for when you track which providers advertise a home. Leave it out if you don't.\n\nA home back on the market can continue its closed listing (`listing.reopened`) or be a new listing, with a new `id` and a `listing.created` event. To keep one record per property across listings, key it on the listing's `propertySlug` or `bagVerblijfsobjectId`, which stay the same for every listing of the home; both are `null` for a listing without a register address, which has no property to key on.\n\nSometimes two listings turn out to be one home. One of them then closes, and its `listing.closed` event names the listing that has its advertisements now in `mergedIntoListingId`: replace the closed listing with that one instead of taking the home off the market.\n\n`listing.price_changed` tells only price changes Huisly is sure of, by the same rules as `priceChanges` in the property lookup: an advertisement that changed its own price. You get no event when the listing's price moves for another reason, such as a switch to another advertisement, a correction by Huisly, an implausible jump, a price on request, or a website Huisly cannot read reliably at the moment. When a price goes back within 30 days, you can have had an event for the first change and get none for the return, and an event that still waits is dropped when Huisly is no longer sure of its change. So don't add the changes up, and don't take the price now from an event: it shows the listing as it was when the event was queued. Read the price now from the listing search.\n\nEvery body has an `id`, a `type`, a `timestamp` (when it happened) and `data`. A listing event has `data.listing`: the listing as the listing search serves it, as it is when the delivery is queued. The account events have `data: { balance, lowMark }`. Ignore fields and event types you don't know.\n\n```json\n{\n  \"id\": \"3f6d8a52-91c4-4b0e-8f1a-5d2c7e9b4a10\",\n  \"type\": \"listing.price_changed\",\n  \"timestamp\": \"2026-11-15T10:21:08.412Z\",\n  \"data\": {\n    \"listing\": { \"id\": \"0b7c7a8e-4f3e-4a51-9a39-2f1d3f5c6a10\", \"priceCents\": \"42500000\", \"...\": \"the listing, as in the listing search\" },\n    \"previousPriceCents\": \"43500000\",\n    \"priceCents\": \"42500000\"\n  }\n}\n```\n\n### Pricing\n\n- Listing events cost 1 credit per started block of 10 events per organization, charged when the block starts. An event counts once, however many endpoints get it and however often it is retried, and it stays charged if it is never delivered.\n- Tests (`webhook.ping`) and account events (`credits.low`, `credits.exhausted`) are free.\n- Free trial credits and top-ups pay for webhook events like any other credits. An organization that never had credits has no webhooks until it claims its trial credits or tops up.\n- Without credits, listing events wait up to 72 hours, then expire undelivered.\n- `credits.low` is sent when your balance falls below 10% of the paid plan's monthly credits (without a plan, of your latest credit grant), and `credits.exhausted` when it is below one credit. Each is sent again only after the balance has been back above the low mark.\n\n### Verifying the signature\n\nEvery request has the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`, as in [Standard Webhooks](https://www.standardwebhooks.com). Check the signature before you trust a request. The endpoint's secret (`whsec_` and base64) is shown once. The signature is the base64 HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>`, keyed with the bytes of the base64 after `whsec_`. Use the raw body, reject a timestamp more than 5 minutes from your clock, and accept the request if any signature matches: for 24 hours after you rotate a secret, the header has two.\n\n```javascript\nconst { createHmac, timingSafeEqual } = require(\"node:crypto\");\n\n// secret: \"whsec_...\". headers: the request's headers, lower case. rawBody: the body as received.\nfunction verifyWebhook(secret, headers, rawBody) {\n  const id = headers[\"webhook-id\"], timestamp = headers[\"webhook-timestamp\"];\n  if (!(Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300)) throw new Error(\"The timestamp is too far from now\");\n  const key = Buffer.from(secret.slice(\"whsec_\".length), \"base64\");\n  const expected = createHmac(\"sha256\", key).update(id + \".\" + timestamp + \".\").update(rawBody).digest();\n  const matches = (headers[\"webhook-signature\"] ?? \"\").split(\" \").some((candidate) => {\n    const [version, signature] = candidate.split(\",\");\n    const actual = Buffer.from(signature ?? \"\", \"base64\");\n    return version === \"v1\" && actual.length === expected.length && timingSafeEqual(actual, expected);\n  });\n  if (!matches) throw new Error(\"No signature matches\");\n  return JSON.parse(rawBody.toString());\n}\n```\n\nA complete receiver in TypeScript and Python, with tests against the Standard Webhooks test vector, is in the [examples repository](https://github.com/Huisly/huisly-data-api-examples).\n\n### Retries and idempotency\n\n- Reply with any 2xx status within 15 seconds, before slow work. The response body is not read.\n- Delivery is at least once and not in order. Dedupe on `webhook-id`, and keep the newest of two events of one listing by `timestamp`.\n- Anything else (another status, a timeout, a failed connection, a redirect) is tried again after 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, 10 hours, 14 hours, 20 hours, 24 hours, then given up, after about 3 days.\n- A 410 disables the endpoint and drops its queued events.\n\n## Compatibility and versions\n\n`/data/v1` is the only version, and it only grows. Ignore response fields you don't know, treat unknown enum values (error codes too) as unknown, and handle other status codes by class (4xx, 5xx). An unknown request field is a 400.\n\n### Changelog\n\n- **2026-12-28**: Search and active listings can show auction and short stay details, firstSeenAt, placeOnly and application fees by source. Search accepts onlyAuctions, excludeAuctions and excludeShortStay in filters and listedWithinDays at the top level. Request descriptions with include on search or property lookup.\n- **2026-12-28**: The current version of the Business Terms you accept with an order is `business-2026-12-28`. Send it as `termsVersion`; `business-2026-11-21` is still accepted.\n- **2026-12-24**: `listing.price_changed` is sent only for price changes Huisly is sure of, by the same rules as `priceChanges` in the property lookup. Before, it was also sent when a listing's price moved because another advertisement took over or a price became known. Events already sent are not sent again.\n- **2026-12-24**: Each entry of a property's `listingHistory` can have `priceChanges`, the dated changes of its asking price Huisly is sure of, since 25 November 2026, and `firstPriceCents`, its first asking price where Huisly knows it. Both are optional; a lookup costs the same.\n- **2026-12-13**: A listing has `bagVerblijfsobjectId`, the BAG identification of its property, or `null` without a register address; a copy of a listing taken before this change has none. It and `propertySlug` stay the same for every listing of a home, so you can keep one record per property when a home is relisted under a new listing `id`.\n- **2026-12-13**: A new, optional webhook event, `listing.sources_changed`: a provider's advertisement joined or left an open listing, with the `added` and `removed` advertisements. Endpoints get it only when they subscribe to it; nothing changes for those that don't.\n- **2026-12-11**: Each candidate of a `409 ambiguous_address` can carry `address` (street, house number, letter, addition, postal code and town), so you can show which home each one is. Optional: treat a candidate without it as before.\n- **2026-12-11**: Reading an address (the address search, and the property and valuation lookups by address) can answer `503 search_timeout` with a `Retry-After` header when it takes too long twice in a row, most often during a moment of heavy load. Try again after that many seconds; nothing is charged. The same case was a `500` before.\n- **2026-12-11**: An order by address can also answer `503 search_timeout` with a `Retry-After` header, as the lookups by address do.\n- **2026-12-03**: A listing can include `priceWithUnknownPeriodCents`, the advertised amount in euro cents as a string when the advertisement gives a price without a known period. In this case `priceCents`, `statedPriceCents` and `priceBasis` are `null`. Other listings omit the new field.\n- **2026-11-26**: Two new nullable fields, always present: a listing has `statedPriceCents` and `priceBasis` (`per-month`, `per-year`, `per-m2-year`, `per-m2-month`, `per-room`, `fixed`, `per-m2`). They are set when the advertisement states its price on another basis than `priceCents` (for example EUR 57,000 per year, where `priceCents` stays the monthly amount), and `null` otherwise. `priceCents` is unchanged.\n- **2026-11-23**: Sale estimates cover far more homes: a new `method`, `comparables`, values a home without a usable WOZ value from the asking prices nearby, with its own measured range; a new `groundLease`, `ongoing`, marks a home valued as if its ongoing ground lease were bought off. A listing that is not a plain vacant sale no longer withholds the estimate: it is only not compared.\n- **2026-11-21**: Order the Woningrapport for a home, paid by a checkout link at the consumer price less a discount for subscribers, and download it as a PDF in Dutch or English (`/data/v1/woningrapports/...`). The PDF is the first response that isn't JSON.\n- **2026-11-21**: Each sale estimate scenario carries its central estimate (`pointCents`) and a likely range (`likelyLowCents`, `likelyHighCents`), with `evidence.likelyCoverage`; a new `method`, `woz_comparables_and_ask`, also weighs the home's own asking price.\n- **2026-11-20**: A sale estimate costs 3 credits and also carries the property, the homes for sale nearby, the local market and its `method`.\n- **2026-11-19**: Sale valuation lookup for a property or new-build unit, subject to coverage.\n- **2026-11-16**: The credit cost of an operation is given as `x-huisly-credit-cost` in this document.\n- **2026-11-15**: Listings have `state`, `stateSince`, `statusLabel` and `registeredConstructionYear`. The listing search takes `excludeUnderOffer`.\n- **2026-11-13**: Property lookup by address, the free address search, and `crime` and `liveability` on places.\n- **2026-11-12**: Listings and properties carry more data: images, agencies, energy labels, parcels, WOZ values and listing history.\n- **2026-11-11**: A rate limit per API key.\n- **2026-11-10**: Property lookup and place insights.\n- **2026-11-08**: First version: balance, place search and listing search.\n\n## Support\n\nMail [sales@huisly.nl](mailto:sales@huisly.nl) with a question, and include the `X-Request-Id` if you have one.",
     "contact": {
       "name": "Huisly Data",
       "url": "https://www.huisly.nl/data",
@@ -2014,6 +2014,202 @@
           }
         },
         "x-huisly-credit-cost": 0
+      }
+    },
+    "/data/v1/new-build-projects": {
+      "get": {
+        "operationId": "newBuildProjects",
+        "tags": [
+          "Listings"
+        ],
+        "summary": "List new-build projects",
+        "description": "Find developments by place and sale or rental offer. A mixed development can appear in either search. Counts cover the project as a whole. Sold-out and delivered projects can remain visible while published. Follow pagination.nextCursor until it is null. Each page costs one credit. Ordinary listing searches are unchanged.",
+        "parameters": [
+          {
+            "name": "placeType",
+            "in": "query",
+            "required": true,
+            "description": "The type returned by place search.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "municipality",
+                "locality",
+                "district",
+                "neighborhood"
+              ],
+              "examples": [
+                "municipality"
+              ]
+            }
+          },
+          {
+            "name": "placeSlug",
+            "in": "query",
+            "required": true,
+            "description": "The corresponding place slug from place search.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "examples": [
+                "amsterdam-gsxxzjaz98rj"
+              ]
+            }
+          },
+          {
+            "name": "listingType",
+            "in": "query",
+            "required": true,
+            "description": "Projects offering this kind of home.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "for-sale",
+                "for-rent"
+              ],
+              "examples": [
+                "for-sale"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Projects per page, 1 to 50. Defaults to 20.",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The previous page’s pagination.nextCursor. Keep the same place and listing type.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of projects.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewBuildProjectsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.\n\n- `validation_failed`: Invalid parameter or body. `message` says which.\n- `unknown_place`: A place in `places` doesn't exist.\n- `invalid_cursor`: `cursor` doesn't belong to this search. Start again from the first page.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewBuildProjectsBadRequestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.\n\n- `invalid_api_key`: Missing, unknown or revoked API key.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "How to authenticate: always `ApiKey header=\"X-API-Key\"`.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "ApiKey header=\"X-API-Key\""
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidApiKeyError"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Not enough credits.\n\n- `insufficient_credits`: Fewer credits than the request costs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientCreditsError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests.\n\n- `rate_limited`: Wait for `Retry-After`, then retry. Nothing is charged.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d*$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. Try again later. Nothing is charged.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The request's ID in your organization's request log. Quote it to support.",
+                "required": false,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerError"
+                }
+              }
+            }
+          }
+        },
+        "x-huisly-credit-cost": 1
       }
     }
   },
@@ -6905,6 +7101,384 @@
           "attribution"
         ],
         "description": "What households in the property's municipality spent on housing in a past year (CBS Woonbase, table 85950NED). Municipal averages, not this home's costs or taxes."
+      },
+      "NewBuildProject": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "localitySlug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "Project phase, including planned, pre-sale, on-sale, under-option, sold-out, delivered or unknown. More phases may be added."
+          },
+          "listedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the project was listed. This can move earlier when an older home joins the project."
+          },
+          "sourceUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasSale": {
+            "type": "boolean"
+          },
+          "hasRent": {
+            "type": "boolean"
+          },
+          "salePriceCents": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "max": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ]
+          },
+          "monthlyRentCents": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "max": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ]
+          },
+          "unitsTotal": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unitsAvailable": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unitsUnderOption": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unitsSold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deliveryYear": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deliveryQuarter": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "propertyTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unitTypes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "propertyType": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unitsTotal": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "unitsAvailable": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "priceCents": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "max": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max"
+                  ]
+                },
+                "livingAreaM2": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "max": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max"
+                  ]
+                },
+                "bedrooms": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "max": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "propertyType",
+                "unitsTotal",
+                "unitsAvailable",
+                "priceCents",
+                "livingAreaM2",
+                "bedrooms"
+              ]
+            },
+            "description": "Types advertised across the project and its phases, or an empty list if unknown. A type is not an individual listing. Prices are stated ranges in euro cents. A mixed project may have both sale and rental homes."
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "city",
+          "localitySlug",
+          "status",
+          "listedAt",
+          "sourceUrl",
+          "hasSale",
+          "hasRent",
+          "salePriceCents",
+          "monthlyRentCents",
+          "unitsTotal",
+          "unitsAvailable",
+          "unitsUnderOption",
+          "unitsSold",
+          "deliveryYear",
+          "deliveryQuarter",
+          "propertyTypes",
+          "unitTypes"
+        ],
+        "description": "One development. Ranges and counts cover the entire project. Null means unknown. Keep the source link when displaying a project."
+      },
+      "NewBuildProjectsBadRequestError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "validation_failed",
+                  "unknown_place",
+                  "invalid_cursor"
+                ],
+                "description": "The error code. Branch on it. More values may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "What went wrong, for people. It may change: branch on `code`."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of an error response.",
+        "examples": [
+          {
+            "error": {
+              "code": "validation_failed",
+              "message": "✖ Too small: expected number to be >=1\n  → at limit"
+            }
+          },
+          {
+            "error": {
+              "code": "unknown_place",
+              "message": "A place in places does not exist"
+            }
+          },
+          {
+            "error": {
+              "code": "invalid_cursor",
+              "message": "The cursor does not belong to this search"
+            }
+          }
+        ]
+      },
+      "NewBuildProjectsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewBuildProject"
+            },
+            "description": "Projects in this place, most recently added to Huisly first. Ties use descending project slug. Changes to listedAt do not change this order."
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/CursorPagination"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "description": "One page of developments and their advertised unit types.",
+        "examples": [
+          {
+            "data": [],
+            "pagination": {
+              "limit": 20,
+              "nextCursor": null
+            }
+          }
+        ]
       },
       "PlaceAlternativeNames": {
         "type": "object",

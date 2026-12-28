@@ -46,6 +46,7 @@ That writes up to 50 of the newest matching rentals to `listings.csv` and `listi
 
 | Example | What it does | Cost | TypeScript | Python |
 | --- | --- | --- | --- | --- |
+| New-build projects | One page of developments and their advertised unit types. | 1 credit per page | [`new-build-projects.ts`](typescript/src/new-build-projects.ts) | [`new_build_projects.py`](python/src/huisly_examples/new_build_projects.py) |
 | Listing search | Open listings of one municipality, for rent or for sale, filtered on price and property type, newest first, saved as CSV and JSON. | 1 credit per page of up to 50 listings | [`listing-search.ts`](typescript/src/listing-search.ts) | [`listing_search.py`](python/src/huisly_examples/listing_search.py) |
 | Supply count | Open listings per wijk (CBS district) of one or more municipalities, as CSV. Run it weekly to follow advertised supply. | 1 credit per page of up to 50 listings | [`supply-count.ts`](typescript/src/supply-count.ts) | [`supply_count.py`](python/src/huisly_examples/supply_count.py) |
 | Address check | Postal code and house number in; BAG ids, newest WOZ value and registered energy label out. For intake and onboarding forms. | 2 credits; unknown or ambiguous address free | [`address-check.ts`](typescript/src/address-check.ts) | [`address_check.py`](python/src/huisly_examples/address_check.py) |
@@ -59,6 +60,21 @@ The API clients ([`client.ts`](typescript/src/client.ts),
 [`client.py`](python/src/huisly_examples/client.py)) send `X-API-Key`, reject redirects and raise
 errors with the API's `code`. They retry 429 and 5xx responses, which are free. If `Retry-After`
 exceeds the 30-second wait budget, the client returns the error to the caller.
+
+### New-build projects
+
+```sh
+node src/new-build-projects.ts
+uv run new-build-projects
+```
+
+Each command calls `GET /data/v1/new-build-projects` once for projects with homes for sale in
+Amsterdam. One page costs one credit. The JSON includes each project's advertised `unitTypes`
+and source link. Keep that link when displaying the project. See the [sample response](fixtures/new-build-projects.json).
+
+Huisly returns the most recently added projects first. An earlier `listedAt` from an older home
+does not move the project. If `pagination.nextCursor` is present and non-null, pass it as the
+only argument to the same command for the next page. Stop when it is null.
 
 ### Listing search
 

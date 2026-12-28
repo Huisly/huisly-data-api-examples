@@ -8,6 +8,7 @@
   "error-valuation-unavailable": "LookupSaleValuationBadRequestError",
   "listings-page-1": "SearchListingsResponse",
   "listings-page-2": "SearchListingsResponse",
+  "new-build-projects": "NewBuildProjectsResponse",
   "place-insights": "PlaceInsights",
   "place-insights-without-liveability-or-crime": "PlaceInsights",
   "places-search": "SearchPlacesResponse",
