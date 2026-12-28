@@ -30,18 +30,14 @@ def example(schema: str, index: int = 0) -> Any:
 
 def write(name: str, schema: str, body: Any) -> None:
     INDEX[name] = schema
-    (ROOT / f"{name}.json").write_text(
-        json.dumps(body, indent=2, ensure_ascii=False) + "\n"
-    )
+    (ROOT / f"{name}.json").write_text(json.dumps(body, indent=2, ensure_ascii=False) + "\n")
 
 
 def place(slug: str, name: str) -> dict[str, str]:
     return {"slug": slug, "displayName": name}
 
 
-def listing(
-    listing_id: str, property_slug: str | None, district: dict[str, str] | None
-) -> Any:
+def listing(listing_id: str, property_slug: str | None, district: dict[str, str] | None) -> Any:
     item = example("SearchListingsResponse")["data"][0]
     item["id"] = listing_id
     item["propertySlug"] = property_slug
@@ -173,9 +169,7 @@ def main() -> None:
         example("LookupSaleValuationBadRequestError", 1),
     )
 
-    write(
-        "webhook-listing-created", "ListingCreatedEvent", example("ListingCreatedEvent")
-    )
+    write("webhook-listing-created", "ListingCreatedEvent", example("ListingCreatedEvent"))
     write("webhook-ping", "WebhookPingEvent", example("WebhookPingEvent"))
 
     (ROOT / "index.json").write_text(json.dumps(INDEX, indent=2, sort_keys=True) + "\n")
