@@ -4,6 +4,8 @@ Each version's section here becomes the notes of its GitHub release.
 
 ## Unreleased
 
+- Added optional `--offered-on` to both listing searches and updated the OpenAPI snapshot. Pricing and default searches are unchanged.
+
 - Added TypeScript and Python examples for new-build projects, with a sample response including unit types.
 
 - Added optional auction, rental duration and listing age filters and description versions to both listing examples. Updated the reference snapshot and fixtures.

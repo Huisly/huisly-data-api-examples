@@ -93,6 +93,10 @@ Output of the test fixtures, not a real listing.
 - `--type` is `for-rent` (the default) or `for-sale`. Prices are whole euros: the monthly rent for
   a rental, the asking price for a sale. `--property-type` takes `apartment`, `house`, `room`,
   `studio` and the other types in the [reference](https://docs.huisly.nl/); repeat it for several.
+- Add `--offered-on funda` or `--offered-on pararius` to require an open advert on that site.
+  Both examples keep `offeredOn` on every page. Omit it for the usual search.
+  Homes can appear on multiple sites. Site-specific searches exclude listings linked to withheld providers.
+  Huisly is independent of Funda and Pararius.
 - Try `--type for-sale --only-auctions --listed-within-days 7` for recent auction offers.
   A starting bid is separate from the asking price. `--exclude-auctions` keeps mixed offers.
   For longer rentals, add `--exclude-short-stay`. The duration in `shortStay.maxMonths` is separate

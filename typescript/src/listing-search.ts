@@ -36,6 +36,7 @@ export interface ListingSearch {
 	places: { type: "municipality"; slug: string }[];
 	limit: number;
 	include?: "descriptions";
+	offeredOn?: "funda" | "pararius";
 	listedWithinDays?: number;
 	filters?: {
 		onlyAuctions?: boolean;
@@ -52,6 +53,7 @@ export interface SearchOptions {
 	onlyAuctions?: boolean;
 	excludeAuctions?: boolean;
 	excludeShortStay?: boolean;
+	offeredOn?: "funda" | "pararius";
 	listedWithinDays?: number;
 	propertyTypes?: readonly PropertyType[];
 	/** Whole euros; the monthly rent for rentals. */
@@ -88,6 +90,7 @@ export function buildSearch(
 		places: [{ type: "municipality", slug: municipality.slug }],
 		limit: PAGE_SIZE,
 		...(options.descriptions ? { include: "descriptions" as const } : {}),
+		...(options.offeredOn === undefined ? {} : { offeredOn: options.offeredOn }),
 		...(options.listedWithinDays === undefined ? {} : { listedWithinDays: options.listedWithinDays }),
 		...(Object.keys(filters).length > 0 ? { filters } : {}),
 	};
@@ -200,7 +203,7 @@ export function toJson(result: SearchResult, municipality: PlaceReference, searc
 }
 
 const USAGE =
-	"Usage: node src/listing-search.ts <municipality> [--type for-rent|for-sale] [--property-type apartment]... " +
+	"Usage: node src/listing-search.ts <municipality> [--type for-rent|for-sale] [--offered-on funda|pararius] [--property-type apartment]... " +
 	"[--min-price 1000] [--max-price 2000] [--max-pages 5] [--pause 1] [--out listings]";
 
 function isPropertyType(value: string): value is PropertyType {
@@ -225,6 +228,7 @@ async function main(): Promise<void> {
 			"only-auctions": { type: "boolean" },
 			"exclude-auctions": { type: "boolean" },
 			"exclude-short-stay": { type: "boolean" },
+			"offered-on": { type: "string" },
 			"listed-within-days": { type: "string" },
 			"max-pages": { type: "string", default: "5" },
 			pause: { type: "string", default: "1" },
@@ -266,6 +270,9 @@ async function main(): Promise<void> {
 		return usageError(`--out: no directory ${outDir}`);
 	}
 
+	const offeredOn = values["offered-on"];
+	if (offeredOn !== undefined && offeredOn !== "funda" && offeredOn !== "pararius")
+		return usageError("--offered-on is funda or pararius.");
 	const days = values["listed-within-days"] === undefined ? undefined : Number(values["listed-within-days"]);
 	if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 365))
 		return usageError("--listed-within-days must be 1 to 365.");
@@ -276,6 +283,7 @@ async function main(): Promise<void> {
 		onlyAuctions: !!values["only-auctions"],
 		excludeAuctions: !!values["exclude-auctions"],
 		excludeShortStay: !!values["exclude-short-stay"],
+		...(offeredOn === undefined ? {} : { offeredOn }),
 		...(days === undefined ? {} : { listedWithinDays: days }),
 		propertyTypes,
 		...(minPriceEur === undefined ? {} : { minPriceEur }),
