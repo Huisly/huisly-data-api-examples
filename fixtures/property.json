@@ -55,6 +55,8 @@
     "footprintAreaM2": 187.42,
     "unitCount": 4
   },
+  "openGround": null,
+  "roofSolar": null,
   "registeredEnergyLabel": {
     "energyClass": "b",
     "registeredOn": "2024-09-12",
@@ -96,6 +98,7 @@
       "priceCents": "42500000",
       "statedPriceCents": null,
       "priceBasis": null,
+      "priceCondition": "buyer-pays-costs",
       "livingAreaM2": 92,
       "bedrooms": 2,
       "rooms": 3,
@@ -429,5 +432,40 @@
     }
   },
   "housingCosts": null,
+  "parcelRestrictions": {
+    "monuments": [
+      {
+        "kind": "municipal_monument",
+        "code": "GWA",
+        "description": "Gemeentewet: Aanwijzing gemeentelijk monument",
+        "authority": "Gemeente Amsterdam",
+        "effectiveOn": "2004-03-16",
+        "endsOn": null,
+        "document": null,
+        "extent": "part_of_parcel",
+        "source": "brk_pb",
+        "level": "municipal",
+        "appliesTo": "parcel"
+      }
+    ],
+    "unclearMonuments": [],
+    "soil": [],
+    "other": [],
+    "complete": false,
+    "truncated": false,
+    "sources": [
+      {
+        "source": "brk_pb",
+        "sourceDate": "2026-12-30",
+        "attribution": {
+          "publisher": "Kadaster",
+          "citation": "Bron: Kadaster, Basisregistratie Kadaster Publiekrechtelijke Beperkingen (BRK-PB)",
+          "license": "CC BY 4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      }
+    ]
+  },
+  "priceTrend": null,
   "dataHidden": false
 }

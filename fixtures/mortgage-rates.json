@@ -1,0 +1,213 @@
+{
+  "lendersShown": 2,
+  "lendersKnown": 3,
+  "lenders": [
+    {
+      "id": "voorbeeldbank",
+      "name": "Voorbeeldbank",
+      "sourceUrl": "https://www.example.com/hypotheekrente",
+      "lists": [
+        {
+          "product": "basis",
+          "productName": "Basis Hypotheek",
+          "repayments": [
+            "annuity",
+            "linear"
+          ],
+          "labelBasis": "without-label-discount",
+          "energyLabels": null,
+          "listDate": "2026-12-29",
+          "lastReadAt": "2027-01-04T08:12:31.000Z",
+          "countsUntil": "2027-01-05T10:12:31.000Z",
+          "rates": [
+            {
+              "period": {
+                "kind": "fixed",
+                "fromYears": 10,
+                "toYears": 10,
+                "months": null
+              },
+              "loanClass": {
+                "nhg": true,
+                "abovePercent": null,
+                "upToPercent": null
+              },
+              "nominalRatePercent": 3.79
+            },
+            {
+              "period": {
+                "kind": "fixed",
+                "fromYears": 10,
+                "toYears": 10,
+                "months": null
+              },
+              "loanClass": {
+                "nhg": false,
+                "abovePercent": 80,
+                "upToPercent": 90
+              },
+              "nominalRatePercent": 4.12
+            }
+          ]
+        },
+        {
+          "product": "aflossingsvrij",
+          "productName": "Basis Hypotheek",
+          "repayments": [
+            "interest-only"
+          ],
+          "labelBasis": "without-label-discount",
+          "energyLabels": null,
+          "listDate": "2026-12-29",
+          "lastReadAt": "2027-01-04T08:12:31.000Z",
+          "countsUntil": "2027-01-05T10:12:31.000Z",
+          "rates": [
+            {
+              "period": {
+                "kind": "fixed",
+                "fromYears": 10,
+                "toYears": 10,
+                "months": null
+              },
+              "loanClass": {
+                "nhg": true,
+                "abovePercent": null,
+                "upToPercent": null
+              },
+              "nominalRatePercent": 3.79
+            },
+            {
+              "period": {
+                "kind": "fixed",
+                "fromYears": 10,
+                "toYears": 10,
+                "months": null
+              },
+              "loanClass": {
+                "nhg": false,
+                "abovePercent": 80,
+                "upToPercent": 90
+              },
+              "nominalRatePercent": 4.12
+            }
+          ]
+        },
+        {
+          "product": "oud",
+          "productName": "Oude Hypotheek",
+          "repayments": [
+            "annuity",
+            "linear"
+          ],
+          "labelBasis": "without-label-discount",
+          "energyLabels": null,
+          "listDate": "2026-12-29",
+          "lastReadAt": "2027-01-04T08:12:31.000Z",
+          "countsUntil": "2027-01-03T10:12:31.000Z",
+          "rates": [
+            {
+              "period": {
+                "kind": "fixed",
+                "fromYears": 10,
+                "toYears": 10,
+                "months": null
+              },
+              "loanClass": {
+                "nhg": true,
+                "abovePercent": null,
+                "upToPercent": null
+              },
+              "nominalRatePercent": 3.79
+            },
+            {
+              "period": {
+                "kind": "fixed",
+                "fromYears": 10,
+                "toYears": 10,
+                "months": null
+              },
+              "loanClass": {
+                "nhg": false,
+                "abovePercent": 80,
+                "upToPercent": 90
+              },
+              "nominalRatePercent": 4.12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zonder-link",
+      "name": "Zonder Link Hypotheken",
+      "sourceUrl": null,
+      "lists": [
+        {
+          "product": "basis",
+          "productName": "Basis Hypotheek",
+          "repayments": [
+            "annuity",
+            "linear"
+          ],
+          "labelBasis": "for-energy-label",
+          "energyLabels": "A-A++++",
+          "listDate": null,
+          "lastReadAt": "2027-01-04T08:12:31.000Z",
+          "countsUntil": "2027-01-05T10:12:31.000Z",
+          "rates": [
+            {
+              "period": {
+                "kind": "fixed",
+                "fromYears": 10,
+                "toYears": 10,
+                "months": null
+              },
+              "loanClass": {
+                "nhg": true,
+                "abovePercent": null,
+                "upToPercent": null
+              },
+              "nominalRatePercent": 3.79
+            },
+            {
+              "period": {
+                "kind": "fixed",
+                "fromYears": 10,
+                "toYears": 10,
+                "months": null
+              },
+              "loanClass": {
+                "nhg": false,
+                "abovePercent": 80,
+                "upToPercent": 90
+              },
+              "nominalRatePercent": 3.9
+            },
+            {
+              "period": {
+                "kind": "variable",
+                "fromYears": null,
+                "toYears": null,
+                "months": 1
+              },
+              "loanClass": {
+                "nhg": true,
+                "abovePercent": null,
+                "upToPercent": null
+              },
+              "nominalRatePercent": 3.79
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "lendersWithoutRates": [
+    {
+      "id": "andere-bank",
+      "name": "Andere Bank",
+      "sourceUrl": "https://www.example.com/andere-bank",
+      "reason": "held-for-check"
+    }
+  ]
+}

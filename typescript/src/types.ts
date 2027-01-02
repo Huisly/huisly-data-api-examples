@@ -194,3 +194,39 @@ export interface SaleValuation {
 	comparables: { radiusM: number; total: number };
 	sources: { label: string; license: string; url: string }[];
 }
+
+export interface MortgageRates {
+	lendersShown: number;
+	lendersKnown: number;
+	lenders: {
+		name: string;
+		/** Null when the lender allows no link without permission. */
+		sourceUrl: string | null;
+		lists: {
+			productName: string;
+			repayments: string[];
+			/** Null: the rates before a discount for the energy label. */
+			energyLabels: string | null;
+			listDate: string | null;
+			lastReadAt: string;
+			countsUntil: string;
+			rates: {
+				period: { kind: string; fromYears: number | null; toYears: number | null };
+				loanClass: { nhg: boolean; abovePercent: number | null; upToPercent: number | null };
+				nominalRatePercent: number;
+			}[];
+		}[];
+	}[];
+}
+
+export interface MortgageCalculation {
+	status: string;
+	rulesYear: number;
+	priceCents: string;
+	loanCents: string;
+	maximumLoanCents: string | null;
+	monthlyPaymentCents: string;
+	ownMoneyNeededCents: string;
+	ownMoneyShortCents: string;
+	notice: { nl: string; en: string };
+}

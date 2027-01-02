@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "validation_failed",
+    "message": "✖ Send `priceEuros`, `buyers` or both\n  → at priceEuros"
+  }
+}

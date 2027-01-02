@@ -1,0 +1,84 @@
+{
+  "rulesYear": 2027,
+  "status": "fits",
+  "maximumLoanCents": "42800000",
+  "priceCents": "42500000",
+  "loanCents": "39900000",
+  "nominalRatePercent": 4.2,
+  "monthlyPaymentCents": "195100",
+  "testRatePercent": null,
+  "nhg": false,
+  "costs": {
+    "transferTaxCents": "850000",
+    "nhgFeeCents": "0",
+    "otherCents": "550000",
+    "totalCents": "1400000"
+  },
+  "ownMoneyNeededCents": "1400000",
+  "ownMoneyShortCents": "0",
+  "toFit": null,
+  "notCountedExtras": {
+    "energyLabelCents": "1000000",
+    "singleBuyerCents": "0"
+  },
+  "sources": [
+    {
+      "title": "Financieringslastpercentages 2027 (Nibud), Wijzigingsregeling hypothecair krediet 2027 (Staatscourant 2026, 38415)",
+      "publisher": "Ministerie van Financiën",
+      "url": "https://zoek.officielebekendmakingen.nl/stcrt-2026-38415.html",
+      "date": "2026-10-28"
+    },
+    {
+      "title": "Tijdelijke regeling hypothecair krediet (Staatscourant 2012, 26433)",
+      "publisher": "Ministerie van Financiën",
+      "url": "https://zoek.officielebekendmakingen.nl/stcrt-2012-26433.html",
+      "date": "2012-12-12"
+    },
+    {
+      "title": "Wijzigingsregeling hypothecair krediet 2023 (Staatscourant 2022, 28829)",
+      "publisher": "Ministerie van Financiën",
+      "url": "https://zoek.officielebekendmakingen.nl/stcrt-2022-28829.html",
+      "date": "2022-10-21"
+    },
+    {
+      "title": "NHG-grens in 2027 naar 500.000 euro",
+      "publisher": "Nationale Hypotheek Garantie",
+      "url": "https://www.nhg.nl/nhg-actueel/nhg-grens-in-2027-naar-500000-euro/",
+      "date": "2026-10-13"
+    },
+    {
+      "title": "Tijdelijke regeling hypothecair krediet, artikelen 3, 3a en 4",
+      "publisher": "Ministerie van Financiën",
+      "url": "https://wetten.overheid.nl/BWBR0032503/",
+      "date": "2026-01-01"
+    },
+    {
+      "title": "Wijzigingsregeling hypothecair krediet 2026 (Staatscourant 2025, 36471)",
+      "publisher": "Ministerie van Financiën",
+      "url": "https://zoek.officielebekendmakingen.nl/stcrt-2025-36471.html",
+      "date": "2025-10-27"
+    },
+    {
+      "title": "Wijzigingsregeling hypothecair krediet 2027 (Staatscourant 2026, 38415)",
+      "publisher": "Ministerie van Financiën",
+      "url": "https://zoek.officielebekendmakingen.nl/stcrt-2026-38415.html",
+      "date": "2026-10-28"
+    },
+    {
+      "title": "Tarieven overdrachtsbelasting 2026 en 2027",
+      "publisher": "Belastingdienst",
+      "url": "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/woning/overdrachtsbelasting/tarieven_overdrachtsbelasting",
+      "date": "2026-12-25"
+    },
+    {
+      "title": "Wanneer kunt u de startersvrijstelling krijgen?",
+      "publisher": "Belastingdienst",
+      "url": "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/woning/overdrachtsbelasting/startersvrijstelling/startersvrijstelling",
+      "date": "2026-12-25"
+    }
+  ],
+  "notice": {
+    "nl": "Deze berekening is een indicatie en geen advies in de zin van de Wet op het financieel toezicht (Wft). Ze gebruikt alleen algemene, openbare normen en wat u zelf invult, niet uw volledige financiële situatie, en noemt of vergelijkt geen hypotheek of geldverstrekker. Wat u werkelijk kunt lenen hangt onder meer af van uw schulden en studieschuld, uw leeftijd, de taxatie van de woning en de voorwaarden van de geldverstrekker. Laat u adviseren door een hypotheekadviseur met een vergunning van de AFM voordat u een beslissing neemt. Aan deze berekening kunt u geen rechten ontlenen.",
+    "en": "This calculation is an indication, not advice within the meaning of the Dutch Financial Supervision Act (Wft). It uses only general public norms and what you enter, not your full financial situation, and it neither names nor compares any mortgage or lender. What you can actually borrow depends on, among other things, your debts and student loan, your age, the valuation of the home and the lender's terms. Get advice from a mortgage adviser licensed by the AFM before you decide. No rights can be derived from this calculation."
+  }
+}

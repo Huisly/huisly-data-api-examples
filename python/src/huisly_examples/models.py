@@ -210,3 +210,60 @@ class SaleValuation(TypedDict):
     property: Property | None
     comparables: ValuationComparables
     sources: list[ValuationSource]
+
+
+class MortgagePeriod(TypedDict):
+    kind: str
+    fromYears: int | None
+    toYears: int | None
+
+
+class MortgageLoanClass(TypedDict):
+    nhg: bool
+    abovePercent: float | None
+    upToPercent: float | None
+
+
+class MortgageRate(TypedDict):
+    period: MortgagePeriod
+    loanClass: MortgageLoanClass
+    nominalRatePercent: float
+
+
+class MortgageRateList(TypedDict):
+    productName: str
+    repayments: list[str]
+    energyLabels: str | None  # None: the rates before a discount for the energy label
+    listDate: str | None
+    lastReadAt: str
+    countsUntil: str
+    rates: list[MortgageRate]
+
+
+class MortgageLender(TypedDict):
+    name: str
+    sourceUrl: str | None  # None when the lender allows no link without permission
+    lists: list[MortgageRateList]
+
+
+class MortgageRates(TypedDict):
+    lendersShown: int
+    lendersKnown: int
+    lenders: list[MortgageLender]
+
+
+class MortgageNotice(TypedDict):
+    nl: str
+    en: str
+
+
+class MortgageCalculation(TypedDict):
+    status: str
+    rulesYear: int
+    priceCents: str
+    loanCents: str
+    maximumLoanCents: str | None
+    monthlyPaymentCents: str
+    ownMoneyNeededCents: str
+    ownMoneyShortCents: str
+    notice: MortgageNotice
