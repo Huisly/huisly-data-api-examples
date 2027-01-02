@@ -4,7 +4,8 @@
       --own-money 40000
 
 Leave out --price and the API picks a price from the income and own money. You choose the nominal
-rate: the API fills in none. A calculation costs 1 credit. It is information, not advice: show its `notice`.
+rate: the API fills in none. A calculation costs 1 credit. It is information, not advice: show its
+`notice`.
 Reference: https://docs.huisly.nl/#tag/mortgages/POST/data/v1/mortgages/calculate
 """
 
