@@ -4,6 +4,9 @@ Each version's section here becomes the notes of its GitHub release.
 
 ## Unreleased
 
+- Added TypeScript and Python examples for the mortgage rates lenders ask now (CSV) and for a mortgage
+  calculation by this year's lending norms. Updated the OpenAPI snapshot.
+
 - Added optional `--offered-on` to both listing searches and updated the OpenAPI snapshot. Pricing and default searches are unchanged.
 
 - Added TypeScript and Python examples for new-build projects, with a sample response including unit types.

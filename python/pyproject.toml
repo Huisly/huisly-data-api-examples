@@ -9,6 +9,8 @@ dependencies = []
 
 [project.scripts]
 address-check = "huisly_examples.address_check:main"
+mortgage-calculation = "huisly_examples.mortgage_calculation:main"
+mortgage-rates = "huisly_examples.mortgage_rates:main"
 new-build-projects = "huisly_examples.new_build_projects:main"
 listing-search = "huisly_examples.listing_search:main"
 place-figures = "huisly_examples.place_figures:main"

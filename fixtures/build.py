@@ -47,6 +47,37 @@ def listing(listing_id: str, property_slug: str | None, district: dict[str, str]
     return item
 
 
+def mortgages() -> None:
+    # The documented lender, one that allows no link, and lists the examples have to leave out:
+    # interest-only, no longer counting, and a variable rate.
+    rates = example("MortgageRates")
+    linked = rates["lenders"][0]
+    documented = linked["lists"][0]
+    interest_only = {**copy.deepcopy(documented), "product": "aflossingsvrij"}
+    interest_only["repayments"] = ["interest-only"]
+    ended = {**copy.deepcopy(documented), "product": "oud", "productName": "Oude Hypotheek"}
+    ended["countsUntil"] = "2027-01-03T10:12:31.000Z"
+    linked["lists"] += [interest_only, ended]
+    unlinked = copy.deepcopy(linked)
+    unlinked.update(id="zonder-link", name="Zonder Link Hypotheken", sourceUrl=None)
+    label = copy.deepcopy(documented)
+    label.update(labelBasis="for-energy-label", energyLabels="A-A++++", listDate=None)
+    label["rates"][1]["nominalRatePercent"] = 3.9
+    variable = copy.deepcopy(label["rates"][0])
+    variable["period"] = {"kind": "variable", "fromYears": None, "toYears": None, "months": 1}
+    label["rates"].append(variable)
+    unlinked["lists"] = [label]
+    rates["lenders"].append(unlinked)
+    rates.update(lendersShown=2, lendersKnown=3)
+    write("mortgage-rates", "MortgageRates", rates)
+    write("mortgage-calculation", "MortgageCalculation", example("MortgageCalculation"))
+    write(
+        "error-mortgage-request",
+        "CalculateMortgageBadRequestError",
+        example("CalculateMortgageBadRequestError"),
+    )
+
+
 def main() -> None:
     page = example("NewBuildProjectsResponse")
     price = {"min": "41500000", "max": "48500000"}
@@ -204,6 +235,8 @@ def main() -> None:
         "LookupSaleValuationBadRequestError",
         example("LookupSaleValuationBadRequestError", 1),
     )
+
+    mortgages()
 
     write("webhook-listing-created", "ListingCreatedEvent", example("ListingCreatedEvent"))
     write("webhook-ping", "WebhookPingEvent", example("WebhookPingEvent"))

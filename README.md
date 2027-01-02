@@ -52,6 +52,8 @@ That writes up to 50 of the newest matching rentals to `listings.csv` and `listi
 | Address check | Postal code and house number in; BAG ids, newest WOZ value and registered energy label out. For intake and onboarding forms. | 2 credits; unknown or ambiguous address free | [`address-check.ts`](typescript/src/address-check.ts) | [`address_check.py`](python/src/huisly_examples/address_check.py) |
 | Neighbourhood figures | Population, households, housing stock, average WOZ, energy labels, liveability and registered crime for a municipality, wijk or buurt, next to the same figure for the area around it, as CSV. | 2 credits per place | [`place-figures.ts`](typescript/src/place-figures.ts) | [`place_figures.py`](python/src/huisly_examples/place_figures.py) |
 | Sale estimate | An indicative sale-price range for a home, with how well the model did on recent sales. A model estimate, not an appraisal (taxatie). | 3 credits (beta); unknown address or no estimate free | [`sale-estimate.ts`](typescript/src/sale-estimate.ts) | [`sale_estimate.py`](python/src/huisly_examples/sale_estimate.py) |
+| Mortgage rates | The nominal rates lenders ask now, for a fixed period and a loan with NHG or a share of the home's value, as CSV with source and dates. | 1 credit for all lenders; free while there are no rates | [`mortgage-rates.ts`](typescript/src/mortgage-rates.ts) | [`mortgage_rates.py`](python/src/huisly_examples/mortgage_rates.py) |
+| Mortgage calculation | Loan, gross payment in the first month and own money for a price and income, by this year's Dutch lending norms. Information, not advice. | 1 credit | [`mortgage-calculation.ts`](typescript/src/mortgage-calculation.ts) | [`mortgage_calculation.py`](python/src/huisly_examples/mortgage_calculation.py) |
 | Webhook receiver | Verifies the signature of listing events, stores each in a durable SQLite inbox before acknowledging, and keeps the newest state per listing. | 1 credit per started block of 10 listing events per organization, paid plans | [`webhook-receiver.ts`](typescript/src/webhook-receiver.ts) | [`webhook_receiver.py`](python/src/huisly_examples/webhook_receiver.py) |
 
 Run the TypeScript commands below from `typescript/` and the `uv` commands from `python/`.
@@ -253,6 +255,66 @@ office needs a valuation report from a registered appraiser.
   (`valuation_unavailable`) cost nothing; an ambiguous address lists its candidates, like the
   address check.
 
+### Mortgage rates
+
+```sh
+node src/mortgage-rates.ts --years 10 --loan 90      # or: uv run mortgage-rates ...
+```
+
+```csv
+lender,product,energy_labels,nominal_rate_percent,list_date,last_read_at,source_url
+Voorbeeldbank,Basis Hypotheek,,4.12,2026-12-29,2027-01-04T08:12:31.000Z,https://www.example.com/hypotheekrente
+Zonder Link Hypotheken,Basis Hypotheek,A-A++++,3.90,,2027-01-04T08:12:31.000Z,
+```
+
+Output of the test fixtures, not real rates.
+
+- `--years` is the fixed-rate period. `--loan` is `nhg` (National Mortgage Guarantee) or the loan
+  in percent of the home's value. The example keeps the rates of an annuity loan.
+- One request returns the rates of all lenders, so read it once and choose from the answer: the
+  endpoint has no filters.
+- A list counts until `countsUntil`. The example leaves out a list past that moment. If you store
+  an answer, do the same.
+- Show the product name and `energy_labels` with a rate: a condition can stand in them. An empty
+  `energy_labels` is the rate before any discount for the label.
+- `source_url` is the lender's page. It is empty when the lender allows no link without permission;
+  then name the lender only.
+- Rates are nominal, not the annual percentage rate (APR, in Dutch JKP). The rows are by lender
+  name. Not every lender is in the answer: `lendersShown` and `lendersKnown` say how many are.
+
+### Mortgage calculation
+
+```sh
+node src/mortgage-calculation.ts --price 425000 --rate 4.2 --income 54000 --income 38000 \
+  --own-money 40000                                  # or: uv run mortgage-calculation ...
+```
+
+```json
+{
+  "status": "fits",
+  "rulesYear": 2027,
+  "priceEur": 425000,
+  "loanEur": 399000,
+  "maximumLoanEur": 428000,
+  "monthlyPaymentEur": 1951,
+  "ownMoneyNeededEur": 14000,
+  "ownMoneyShortEur": 0,
+  "notice": "This calculation is an indication, not advice within the meaning of the Dutch Financial Supervision Act (Wft). ..."
+}
+```
+
+Sample data from the API reference, `notice` shortened. The Python version prints the same fields
+in snake_case.
+
+- You choose the nominal rate; the API fills in none. Leave out `--price` and the API picks a
+  price from the income and own money. Repeat `--income` for a second buyer.
+- The answer follows the lending norms of `rulesYear`. `status` is `short` when the loan or the own
+  money does not reach, and `income-not-judged` without an income.
+- **This is information, not advice.** Show the `notice` with the result. A lender can decide
+  otherwise.
+- The request also takes NHG, the energy label, debts, a student loan, the starter exemption and
+  the state pension age; see the [reference](https://docs.huisly.nl/).
+
 ### Webhook receiver
 
 ```sh
@@ -310,6 +372,8 @@ HUISLY_API_KEY=huis_live_... uv run scripts/live_smoke.py  # in python/
 | Property lookup | 2 credits |
 | Place figures | 2 credits |
 | Sale estimate (beta) | 3 credits |
+| Mortgage rates, all lenders | 1 credit |
+| Mortgage calculation | 1 credit |
 
 Only successful requests are charged. Each key has a limit per minute; past it the API answers 429
 with `Retry-After`. Plans and prices: [huisly.nl/data/pricing](https://www.huisly.nl/data/pricing).
@@ -327,7 +391,9 @@ eerst) en opslaan als CSV en JSON; het aanbod tellen per wijk; een adrescheck vo
 intakeformulier (BAG-id's, WOZ-waarde en energielabel bij postcode en huisnummer); cijfers over een
 gemeente, wijk of buurt (bevolking, woningen, gemiddelde WOZ, leefbaarheid en criminaliteit), voor
 onderzoek, gemeenten en beleggers; een verkoopwaarde-schatting, een modelschatting en geen
-taxatie; en een ontvanger voor webhooks met controle van de handtekening. Documentatie staat op
+taxatie; de hypotheekrentes die geldverstrekkers nu vragen; een hypotheekberekening met de leennormen
+van dit jaar, geen advies; en een ontvanger voor webhooks met controle van de handtekening.
+Documentatie staat op
 [docs.huisly.nl](https://docs.huisly.nl/) (Engels); prijzen en aanmelden op
 [huisly.nl/nl/data](https://www.huisly.nl/nl/data).
 
